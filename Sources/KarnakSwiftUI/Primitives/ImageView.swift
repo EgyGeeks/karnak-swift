@@ -26,6 +26,8 @@ struct ImageView: View {
         placeholder
       }
     }
+    // The pixels and the placeholder take the node's shape in the content box, with or without `layout.clip`.
+    .clipShape(NodeShape(radius: points(dp: image.layout.radius)))
     .accessibilityElement(children: .ignore)
   }
 }

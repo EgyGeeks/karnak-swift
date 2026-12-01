@@ -6,9 +6,10 @@ extension EnvironmentValues {
   /// accessibility traversal, and a labelled container's accessibility frame is the union of its accessible
   /// children, so the runner reads where those nodes are from the renderer's own geometry reports.
   @Entry var karnakFrameObserver: ((String, CGRect) -> Void)?
-  /// Whether every labelled node reports its frame to ``karnakFrameObserver``, not only a lazy collection's: the nodes
-  /// inside a carousel's items are out of reach of an accessibility traversal, labelled or not.
-  @Entry var karnakReportsLabelledFrames = false
+  /// Whether every labelled node and every `text` reports its frame to ``karnakFrameObserver``, not only a lazy
+  /// collection's: the nodes inside a carousel's or a pager's items are out of reach of an accessibility traversal,
+  /// labelled or not, so the conformance runner reads where they are from these reports (and a carousel's texts).
+  @Entry var karnakReportsItemFrames = false
 }
 
 /// Reports a node's frame to ``EnvironmentValues/karnakFrameObserver``; it does nothing without

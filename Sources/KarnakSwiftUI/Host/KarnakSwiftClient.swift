@@ -335,6 +335,9 @@ extension KarnakSwiftClient {
     client.overlayStyle(mode: dark ? .dark : .light).surface.value
   }
 
+  /// The project's theme the client holds now (`nil` while it holds none), with no I/O.
+  package var heldTheme: ScreenTheme? { client.theme.value as? ScreenTheme }
+
   /// The project's theme the client holds (`nil` while it holds none): the one now, then each time it holds another
   /// (from ``loadTheme()`` or any screen's load), on the main thread.
   package func themes() -> AsyncStream<ScreenTheme?> {

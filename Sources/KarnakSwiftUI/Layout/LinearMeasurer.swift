@@ -130,8 +130,9 @@ struct LinearMeasurer {
     let occupied = inputs.indices.map {
       axis.crossBounds(inputs[$0]).occupied(axis.cross(measured[$0]))
     }
-    return layoutExtent(
-      proposed: cross, content: occupied.max() ?? 0, wraps: configuration.wrapsCross)
+    return max(
+      axis.cross(configuration.minimum),
+      layoutExtent(proposed: cross, content: occupied.max() ?? 0, wraps: configuration.wrapsCross))
   }
 
   private func drawnSizes(
@@ -151,10 +152,12 @@ struct LinearMeasurer {
     inputs.indices.map { axis.crossBounds(inputs[$0]).occupied(axis.cross(drawn[$0])) }
   }
 
-  /// A weighted bounded main axis always fills its proposal.
+  /// A weighted bounded main axis always fills its proposal, and every main axis takes at least the box's minimum.
   private func mainExtent(content: CGFloat) -> CGFloat {
-    layoutExtent(
-      proposed: main, content: content,
-      wraps: configuration.wrapsMain && !inputs.contains { $0.weight > 0 })
+    max(
+      axis.main(configuration.minimum),
+      layoutExtent(
+        proposed: main, content: content,
+        wraps: configuration.wrapsMain && !inputs.contains { $0.weight > 0 }))
   }
 }

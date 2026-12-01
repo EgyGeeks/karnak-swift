@@ -140,7 +140,7 @@ struct PagerPages: View {
           position.released(toward: $0)
         }
       )
-      .environment(\.karnakReportsLabelledFrames, true)
+      .environment(\.karnakReportsItemFrames, true)
       .onAppear {
         reporter.send = { actions.event($0, payload: $1, byUser: $2) }
         position.onScroll = { [reporter] in reporter.moved(to: $0) }
@@ -218,17 +218,16 @@ struct PagerPages: View {
     }
   }
 
-  /// The page's size: the scroll view's on both axes, or, with a peek, its length less two peeks along the axis.
-  @ViewBuilder private func pageFrame(_ page: some View) -> some View {
-    if step != nil {
-      if pager.vertical {
-        page.frame(height: pageLength).containerRelativeFrame(.horizontal)
-      } else {
-        page.frame(width: pageLength).containerRelativeFrame(.vertical)
-      }
-    } else {
-      page.containerRelativeFrame([.horizontal, .vertical])
-    }
+  /// The page's size: the scroll view's on both axes, or, with a peek, its length less two peeks along the axis. One
+  /// view whatever the size, so a page keeps its identity (and its state) when the scroll view is first measured;
+  /// with a branch here, a page on an iPad went on reporting the frame of its unmeasured copy.
+  private func pageFrame(_ page: some View) -> some View {
+    let along = step.map { _ in pageLength }
+    let across: Axis.Set = pager.vertical ? .horizontal : .vertical
+    return
+      page
+      .frame(width: pager.vertical ? nil : along, height: pager.vertical ? along : nil)
+      .containerRelativeFrame(step == nil ? [.horizontal, .vertical] : across)
   }
 
   /// Tells the reporter when a finger drags the pages and when it lifts, so a settle is a person's and a page held

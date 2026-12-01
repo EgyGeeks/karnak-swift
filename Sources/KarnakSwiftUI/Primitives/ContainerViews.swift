@@ -18,7 +18,8 @@ struct ColumnView: View {
     KarnakColumnLayout(
       wrapsWidth: placement.wraps(.horizontal, of: fields.layout),
       wrapsHeight: placement.wraps(.vertical, of: fields.layout),
-      spacing: fields.spacing, arrangement: fields.arrangement, alignment: fields.alignment
+      spacing: fields.spacing, arrangement: fields.arrangement, alignment: fields.alignment,
+      minimum: placement.contentMinimum(of: fields.layout)
     ) {
       NodeChildren(nodes: children, parent: key) {
         ChildPlacement.linear($0, axis: .vertical, stretches: stretches)
@@ -39,17 +40,18 @@ struct RowView: View {
     let fields = LinearFields(row)
     let wrapsWidth = placement.wraps(.horizontal, of: row.layout)
     let wrapsHeight = placement.wraps(.vertical, of: row.layout)
+    let minimum = placement.contentMinimum(of: row.layout)
     let layout =
       row.wrap
       ? AnyLayout(
         KarnakFlowLayout(
           wrapsWidth: wrapsWidth, wrapsHeight: wrapsHeight, spacing: fields.spacing,
           arrangement: fields.arrangement, alignment: fields.alignment,
-          alignContent: karnakAlignContent(row.alignContent)))
+          alignContent: karnakAlignContent(row.alignContent), minimum: minimum))
       : AnyLayout(
         KarnakRowLayout(
           wrapsWidth: wrapsWidth, wrapsHeight: wrapsHeight, spacing: fields.spacing,
-          arrangement: fields.arrangement, alignment: fields.alignment))
+          arrangement: fields.arrangement, alignment: fields.alignment, minimum: minimum))
     let stretches = fields.alignment == .stretch
     layout {
       NodeChildren(nodes: row.children, parent: row.key.value) {

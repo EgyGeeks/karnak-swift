@@ -17,6 +17,10 @@ struct StyledParagraph {
   let edgeSpacing: CGFloat
   /// The height of one line as drawn: the font's own, plus the space between lines.
   let lineHeight: CGFloat
+  /// An empty paragraph's line without its ``edgeSpacing``: the font's own, or the declared line height when that is
+  /// smaller. A `Text` draws no line shorter than its font's, rounded to device pixels, so an empty paragraph, which
+  /// has no glyphs to clip, is framed to this to take exactly one line of its typography.
+  let emptyLineHeight: CGFloat
   /// The color links are drawn in: SwiftUI draws every link of a `Text` in its tint.
   let linkColor: Color?
   /// The scaled font size of each run, in order.
@@ -76,7 +80,10 @@ struct StyledParagraph {
     self.font = resolvedFont(
       paragraph.font, scaledPoints: basePoints, postScriptName: name(paragraph.font))
     lineSpacing = leading ?? 0
-    lineHeight = naturalLineHeight(name(paragraph.font), basePoints) + (leading ?? 0)
+    let natural = naturalLineHeight(name(paragraph.font), basePoints)
+    lineHeight = natural + (leading ?? 0)
+    let declared = paragraph.lineHeight.map { textPoints(sp: $0.floatValue, traits: traits) }
+    emptyLineHeight = min(natural, declared ?? natural)
     edgeSpacing = (leading ?? 0) / 2
     linkColor = paragraph.runs.first { $0.link != nil }.map { resolvedColor($0.color) }
     self.runPoints = runPoints

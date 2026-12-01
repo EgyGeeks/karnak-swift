@@ -19,7 +19,11 @@ struct KarnakScreenEventsHost: ViewModifier {
   func body(content: Content) -> some View {
     // The latest closure is the one called: a view that draws again hands over its newer hook.
     model.follow(client, hook: onScreen)
-    return content
+    // The body must put a modifier on the content. Observed on iOS 27.2: SwiftUI did not call a body that
+    // returned the content alone, so the model was never made and the hook heard nothing (#3584).
+    return content.onChange(of: ObjectIdentifier(client)) {
+      model.follow(client, hook: onScreen)
+    }
   }
 }
 
@@ -36,18 +40,20 @@ final class KarnakScreenEventsModel: ObservableObject {
     subscribe()
   }
 
-  /// The latest closure is the one called, and a host handed another client hears that one.
+  /// The latest closure is the one called, a host handed another client hears that one, and a host
+  /// given its first hook later starts to hear.
   func follow(_ client: KarnakSwiftClient, hook: (@MainActor (KarnakScreenEvent) -> Void)?) {
     self.hook = hook
-    guard client !== self.client else { return }
-    watch?.cancel()
-    watch = nil
-    self.client = client
+    if client !== self.client {
+      watch?.cancel()
+      watch = nil
+      self.client = client
+    }
     subscribe()
   }
 
   private func subscribe() {
-    guard hook != nil else { return }
+    guard hook != nil, watch == nil else { return }
     watch = client.navigator.observeScreens { [weak self] event in
       self?.hook?(event)
     }

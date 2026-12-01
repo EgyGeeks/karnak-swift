@@ -1,4 +1,3 @@
-import CoreFoundation
 import Foundation
 import KarnakCore
 
@@ -81,7 +80,7 @@ public struct KarnakParamsConverter {
   }
 
   private func convertNumber(_ number: NSNumber, path: String) throws -> KarnakValue? {
-    if CFGetTypeID(number) == CFBooleanGetTypeID() {
+    if number.isBoolean {
       return KarnakValueBool.make(value: number.boolValue)
     }
     let encoding = String(cString: number.objCType)

@@ -7,6 +7,8 @@ struct KarnakFlowLayout: Layout, Equatable {
   var arrangement: KarnakArrangement = .start
   var alignment: KarnakCrossAlignment = .start
   var alignContent: KarnakAlignContent = .start
+  /// The least size the row's box leaves its lines (``ChildPlacement/contentMinimum(of:)``).
+  var minimum: CGSize = .zero
 
   func makeCache(subviews: Subviews) -> FlowLayoutCache { FlowLayoutCache() }
 
@@ -19,10 +21,14 @@ struct KarnakFlowLayout: Layout, Equatable {
   ) -> CGSize {
     let measured = measurement(proposal: proposal, subviews: subviews, cache: &cache)
     return CGSize(
-      width: layoutExtent(
-        proposed: proposal.width.finite, content: measured.size.width, wraps: wrapsWidth),
-      height: layoutExtent(
-        proposed: proposal.height.finite, content: measured.size.height, wraps: wrapsHeight))
+      width: max(
+        minimum.width,
+        layoutExtent(
+          proposed: proposal.width.finite, content: measured.size.width, wraps: wrapsWidth)),
+      height: max(
+        minimum.height,
+        layoutExtent(
+          proposed: proposal.height.finite, content: measured.size.height, wraps: wrapsHeight)))
   }
 
   func placeSubviews(

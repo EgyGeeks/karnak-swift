@@ -96,7 +96,7 @@ struct CarouselItems: View {
         }
       }
       .carouselSnap(metrics.padding, snaps: snaps)
-      .environment(\.karnakReportsLabelledFrames, true)
+      .environment(\.karnakReportsItemFrames, true)
     }
     .onAppear {
       position.onChange = {

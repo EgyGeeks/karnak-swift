@@ -198,7 +198,8 @@ enum NodeRenderers {
         AnyView(ImageView(image: image))
       })
     table["canvas"] = .of(
-      ResolvedCanvasNode.self, draw: { node, _ in AnyView(CanvasView(canvas: node.canvas)) })
+      ResolvedCanvasNode.self, boxContent: { _ in .canvas },
+      draw: { node, _ in AnyView(CanvasView(canvas: node.canvas)) })
     table["icon"] = .of(ResolvedIconNode.self, draw: { icon, _ in AnyView(IconView(node: icon)) })
     table["progress"] = .of(
       ResolvedProgressNode.self,

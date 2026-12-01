@@ -85,6 +85,19 @@ public struct KarnakTheme: Equatable, @unchecked Sendable {
     return KarnakTextStyle(style, traits: traits, postScriptName: fonts?.postScriptName(for:))
   }
 
+  /// The component `type`'s `variant` (`docs/theme.md`, Component variants), such as `button`'s `secondary` or
+  /// `navigation_bar`'s `default`, with the overrides of `states` merged as for a node in those states, its colors in
+  /// this scheme: what the app's own control draws to match the Karnak ones. Nil when the theme lacks the variant,
+  /// except `default`, which falls back to the SDK's as a node's does; a type with no variants at all is nil. Lengths a
+  /// theme keys by size class take their base (compact) value.
+  public func component(
+    _ type: String, variant: String = "default", states: Set<KarnakComponentState> = []
+  ) -> KarnakComponentStyle? {
+    theme.component(
+      type: type, mode: mode, variant: variant, states: Set(states.map(\.engine))
+    ).map(KarnakComponentStyle.init)
+  }
+
   public static func == (lhs: KarnakTheme, rhs: KarnakTheme) -> Bool {
     lhs.theme.revision == rhs.theme.revision && lhs.isDark == rhs.isDark
       && lhs.dynamicTypeSize == rhs.dynamicTypeSize && lhs.fonts === rhs.fonts
@@ -102,17 +115,32 @@ public struct KarnakTextStyle: Equatable, Sendable {
   public let lineHeight: CGFloat?
   /// The letter spacing in points (`tracking`).
   public let tracking: CGFloat
+  /// The PostScript name the theme's face is registered under, or nil while it loads, without one, or if it can't be
+  /// used: the name a `UIFont(name:size:)` or an attributed string takes.
+  public let postScriptName: String?
   /// The space SwiftUI's `lineSpacing` takes so each line is ``lineHeight`` tall; 0 without one.
   let lineSpacing: CGFloat
+  /// What ``uiFont`` is made of: the token's weight, italic and digits, and the face's own weight and italic.
+  private let uiFontTraits: UIFontTraits
+
+  /// The same font for UIKit, for chrome UIKit draws, such as a navigation bar's titles
+  /// (`UINavigationBarAppearance.titleTextAttributes`): the theme's face once registered, at ``size``, else the system
+  /// font at the same size and weight. A UIKit bar doesn't redraw by itself: set its appearance again when
+  /// `\.karnakTheme` changes (a face lands or the text size changes).
+  public var uiFont: UIFont {
+    resolvedUIFont(uiFontTraits, points: size, postScriptName: postScriptName)
+  }
 
   init(
     _ style: ThemeTextStyle, traits: UITraitCollection,
-    postScriptName: ((ResolvedFontFace) -> String?)?
+    postScriptName faceName: ((ResolvedFontFace) -> String?)?
   ) {
     let font = style.font
-    let name = font.face.flatMap { postScriptName?($0) }
+    let name = font.face.flatMap { faceName?($0) }
     let points = textPoints(sp: font.size, traits: traits)
     self.font = resolvedFont(font, scaledPoints: points, postScriptName: name)
+    self.postScriptName = name
+    uiFontTraits = UIFontTraits(font)
     size = points
     tracking = KarnakSwiftUI.tracking(em: font.letterSpacing, fontPoints: points)
     let lineHeight = style.lineHeight.map { textPoints(sp: $0.floatValue, traits: traits) }
@@ -144,14 +172,53 @@ public struct KarnakThemeShadow: Equatable, Sendable {
 }
 
 extension EnvironmentValues {
-  /// The project's theme in this environment's color scheme (``KarnakTheme``), below `.karnakHost`; nil outside one
-  /// and while the device holds no project theme (a fresh install offline, with no bundled snapshot), when the app
-  /// uses its own values. The first read loads the theme off the main thread as a first screen would, which fixes it
-  /// for the session: a theme released later applies from the next launch. Views that read it draw again when the
-  /// client holds another theme or the color scheme changes. It is read-only: the app can't put a screen on another
-  /// theme.
+  /// The project's theme in this environment's color scheme (``KarnakTheme``), below `.karnakHost`; nil outside one,
+  /// while the theme loads, and while the device holds no project theme (a fresh install offline, with no bundled
+  /// snapshot), when the app uses its own values: `\.karnakThemeState` tells loading from none. A theme the client
+  /// holds already (after `loadTheme()` or a screen) is there from the first frame; on a cold launch it is nil for a
+  /// moment, then the theme cached on the device. The first read loads the theme off the main thread as a first screen
+  /// would, which fixes it for the session: a theme released later applies from the next launch. Views that read it
+  /// draw again when the client holds another theme or the color scheme changes. It is read-only: the app can't put a
+  /// screen on another theme.
   public var karnakTheme: KarnakTheme? {
-    karnakThemeState.read(isDark: colorScheme == .dark, dynamicTypeSize: dynamicTypeSize)
+    karnakThemeHostState.read(isDark: colorScheme == .dark, dynamicTypeSize: dynamicTypeSize)
+  }
+}
+
+/// Where the project's theme is for the app's own views (`\.karnakThemeState`): still loading, held, or not on this
+/// device. An app that must not draw its own tokens first and restyle a moment later shows its splash or placeholder
+/// while it is ``loading``:
+///
+/// ```swift
+/// @Environment(\.karnakThemeState) private var themeState
+///
+/// var body: some View {
+///   switch themeState {
+///   case .loading: SplashView()
+///   case .none: HomeView(tokens: .app)
+///   case .ready(let theme): HomeView(tokens: .init(theme))
+///   }
+/// }
+/// ```
+public enum KarnakThemeState: Equatable, Sendable {
+  /// The host's first load of the theme hasn't ended, and no theme is held yet.
+  case loading
+  /// The load ended and the device holds no project theme (a fresh install offline, with no bundled snapshot), or
+  /// there is no `.karnakHost` above: the app uses its own values. A screen's load can still bring the first theme
+  /// later in the process, which moves this to ``ready(_:)``.
+  case none
+  /// The device holds the project's theme, as `\.karnakTheme` reads it.
+  case ready(KarnakTheme)
+}
+
+extension EnvironmentValues {
+  /// Where the project's theme is (``KarnakThemeState``), below `.karnakHost`: ``KarnakThemeState/ready(_:)`` from the
+  /// first frame when the client holds the theme already (after `loadTheme()` or a screen),
+  /// ``KarnakThemeState/loading`` while the host's first load runs (on a cold launch, for a moment, then
+  /// ``KarnakThemeState/ready(_:)`` from the theme cached on the device), and ``KarnakThemeState/none`` once it ended
+  /// with no theme, and outside a host. Reading it starts the load as `\.karnakTheme` does.
+  public var karnakThemeState: KarnakThemeState {
+    karnakThemeHostState.state(isDark: colorScheme == .dark, dynamicTypeSize: dynamicTypeSize)
   }
 }
 

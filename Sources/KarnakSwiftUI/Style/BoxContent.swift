@@ -19,6 +19,10 @@ struct BoxContent: Equatable {
     BoxContent(
       fillsBox: true, aspectRatio: aspectRatio.flatMap { $0 > 0 && $0.isFinite ? $0 : nil })
   }
+
+  /// A canvas's content: it draws into whatever box the node's layout gives, so a `Wrap` canvas has no size, as on
+  /// Compose; SwiftUI's `Canvas` would otherwise take its whole proposal.
+  static let canvas = BoxContent(fillsBox: true)
 }
 
 /// One box size with `ratio` (width ÷ height), as Compose's image box sizes it: from an exact

@@ -76,7 +76,7 @@ struct NodeSemantics: ViewModifier {
 
   private func plain(_ element: some View) -> some View {
     element
-      .accessibilityAddTraits(semantics.traits)
+      .accessibilityAddTraits(ifAny: semantics.traits)
       .accessibilityLabel(ifPresent: semantics.label)
       .accessibilityHint(ifPresent: semantics.hint)
       .accessibilityValue(ifPresent: semantics.stateDescription)
@@ -144,6 +144,15 @@ extension AccessibilitySemantics {
 }
 
 extension View {
+  /// Adds the traits when there are any. An empty set isn't a no-op on a view that isn't an element: on a column
+  /// with one child, SwiftUI gives the column's accessibility node to that child, so rows inserted above it later
+  /// read inside it, after it, and its frame spans them all (SDUI-403: a "Load more" button that drew alone while
+  /// its list loaded).
+  @ViewBuilder
+  fileprivate func accessibilityAddTraits(ifAny traits: AccessibilityTraits) -> some View {
+    if traits.isEmpty { self } else { accessibilityAddTraits(traits) }
+  }
+
   /// Sets the label when there is one; otherwise the platform default stays, such as a
   /// text's own words.
   @ViewBuilder

@@ -40,11 +40,12 @@ struct KarnakRowLayout: KarnakLinearLayout {
   var spacing: CGFloat = 0
   var arrangement: KarnakArrangement = .start
   var alignment: KarnakCrossAlignment = .start
+  var minimum: CGSize = .zero
 
   var configuration: LinearLayoutConfiguration {
     LinearLayoutConfiguration(
       wrapsWidth: wrapsWidth, wrapsHeight: wrapsHeight, axis: .horizontal, spacing: spacing,
-      arrangement: arrangement, alignment: alignment)
+      arrangement: arrangement, alignment: alignment, minimum: minimum)
   }
 }
 
@@ -54,10 +55,11 @@ struct KarnakColumnLayout: KarnakLinearLayout {
   var spacing: CGFloat = 0
   var arrangement: KarnakArrangement = .start
   var alignment: KarnakCrossAlignment = .start
+  var minimum: CGSize = .zero
 
   var configuration: LinearLayoutConfiguration {
     LinearLayoutConfiguration(
       wrapsWidth: wrapsWidth, wrapsHeight: wrapsHeight, axis: .vertical, spacing: spacing,
-      arrangement: arrangement, alignment: alignment)
+      arrangement: arrangement, alignment: alignment, minimum: minimum)
   }
 }

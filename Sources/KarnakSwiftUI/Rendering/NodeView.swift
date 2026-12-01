@@ -13,7 +13,7 @@ struct NodeView: View, Equatable {
   let node: ResolvedNode
   /// What the parent decides about the node's box.
   let placement: ChildPlacement
-  @Environment(\.karnakReportsLabelledFrames) private var reportsLabelled
+  @Environment(\.karnakReportsItemFrames) private var reportsItems
 
   nonisolated static func == (lhs: NodeView, rhs: NodeView) -> Bool {
     lhs.placement == rhs.placement && (lhs.node === rhs.node || lhs.node.isEqual(rhs.node))
@@ -50,9 +50,10 @@ struct NodeView: View, Equatable {
       .nodeStyle(
         node, placement: placement, contentPosition: registration.contentPosition(node),
         content: registration.boxContent(node))
-    if registration.reportsFrame || (reportsLabelled && node.semantics.label != nil) {
+    let inItem = reportsItems && (node.semantics.label != nil || node.kind == "text")
+    if registration.reportsFrame || inItem {
       // A list or a carousel reports its whole box, its own padding included, as its rows do; so does a labelled
-      // node in a carousel's item.
+      // node or a text in a carousel's or a pager's item.
       styled.modifier(FrameReport(key: node.key.value))
     } else if node.semantics.label != nil {
       // A labelled node reports its box too: the conformance runner measures a labelled container by its

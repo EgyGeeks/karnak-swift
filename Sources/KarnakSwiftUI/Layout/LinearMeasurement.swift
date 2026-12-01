@@ -15,6 +15,9 @@ struct LinearLayoutConfiguration: Equatable {
   var spacing: CGFloat
   var arrangement: KarnakArrangement
   var alignment: KarnakCrossAlignment
+  /// The least size the container's box leaves its content (``ChildPlacement/contentMinimum(of:)``): a wrapping
+  /// axis grows to it, so the arrangement and the alignment place the children in the whole box.
+  var minimum: CGSize = .zero
 
   var wrapsMain: Bool { axis == .horizontal ? wrapsWidth : wrapsHeight }
   var wrapsCross: Bool { axis == .horizontal ? wrapsHeight : wrapsWidth }

@@ -1,3 +1,4 @@
+import CoreText
 import KarnakCore
 import SwiftUI
 import UIKit
@@ -50,4 +51,63 @@ private func faceOf(_ font: ResolvedFont, scaledPoints: CGFloat, postScriptName:
     custom = custom.weight(fontWeight(font.weight))
   }
   return font.italic && !face.italic ? custom.italic() : custom
+}
+
+/// What a typography token's `UIFont` is made of, kept as plain values so a text style stays `Sendable`.
+struct UIFontTraits: Equatable, Sendable {
+  let weight: Int32
+  let italic: Bool
+  let tabularFigures: Bool
+  /// The weight and italic of the theme face that serves the token, if it has one.
+  let faceWeight: Int32?
+  let faceItalic: Bool
+
+  init(_ font: ResolvedFont) {
+    weight = font.weight
+    italic = font.italic
+    tabularFigures = font.tabularFigures
+    faceWeight = font.face?.weight
+    faceItalic = font.face?.italic ?? false
+  }
+}
+
+/// The `UIFont` of `resolvedFont(_:scaledPoints:postScriptName:)`, for what UIKit draws: the face registered as
+/// `postScriptName` at `points`, its weight and italic added only where the face lacks them, else the system font at
+/// the same size and weight; digits at one width for `tabularFigures`.
+func resolvedUIFont(_ traits: UIFontTraits, points: CGFloat, postScriptName: String?) -> UIFont {
+  let named = postScriptName.flatMap { UIFont(name: $0, size: points) }
+  let base = named ?? .systemFont(ofSize: points, weight: uiFontWeight(traits.weight))
+  var descriptor = base.fontDescriptor
+  let addsItalic = traits.italic && (named == nil || !traits.faceItalic)
+  let italicTraits = descriptor.symbolicTraits.union(.traitItalic)
+  if addsItalic, let italic = descriptor.withSymbolicTraits(italicTraits) {
+    descriptor = italic
+  }
+  let wanted = fontWeight(traits.weight)
+  let faceWeightDiffers = traits.faceWeight.map { fontWeight($0) != wanted } ?? false
+  if named != nil, faceWeightDiffers {
+    let weight: [UIFontDescriptor.TraitKey: Any] = [.weight: uiFontWeight(traits.weight)]
+    descriptor = descriptor.addingAttributes([.traits: weight])
+  }
+  if traits.tabularFigures {
+    let monospaced: [UIFontDescriptor.FeatureKey: Int] = [
+      .type: kNumberSpacingType, .selector: kMonospacedNumbersSelector,
+    ]
+    descriptor = descriptor.addingAttributes([.featureSettings: [monospaced]])
+  }
+  return UIFont(descriptor: descriptor, size: points)
+}
+
+private func uiFontWeight(_ weight: Int32) -> UIFont.Weight {
+  switch fontWeight(weight) {
+  case .ultraLight: .ultraLight
+  case .thin: .thin
+  case .light: .light
+  case .medium: .medium
+  case .semibold: .semibold
+  case .bold: .bold
+  case .heavy: .heavy
+  case .black: .black
+  default: .regular
+  }
 }

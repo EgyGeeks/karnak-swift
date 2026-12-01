@@ -104,7 +104,9 @@ private struct ThemedParagraph: View {
       if paragraph.runs.isEmpty {
         // A zero-width space: one line of the base font and no glyphs, with nothing to read
         // unless the node has a label.
-        Text(verbatim: "\u{200B}").font(styled.font).accessibilityHidden(!isLabelled)
+        Text(verbatim: "\u{200B}").font(styled.font)
+          .frame(height: styled.emptyLineHeight)
+          .accessibilityHidden(!isLabelled)
       } else {
         RunBoxes.text(styled)
       }

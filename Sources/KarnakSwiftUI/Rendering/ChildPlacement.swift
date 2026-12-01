@@ -56,6 +56,18 @@ extension ChildPlacement {
     return size is KarnakSizeWrap
       && !acceptsProposal.contains(axis == .horizontal ? .horizontal : .vertical)
   }
+
+  /// The least size a row's, column's or form's box leaves its layout: `minWidth` and `minHeight` less the
+  /// padding, which sits between the box and the layout. The layout grows to it, so its arrangement and alignment
+  /// place the children in the whole box, as Compose's minimum constraints do, instead of the box placing the
+  /// hugging layout at its top start (#3839). None for a root that fills the host, whose box ignores its bounds.
+  func contentMinimum(of layout: ResolvedLayout) -> CGSize {
+    if fillsHost { return .zero }
+    let padding = edgeInsets(layout.padding)
+    return CGSize(
+      width: max(0, (bound(layout.minWidth) ?? 0) - padding.leading - padding.trailing),
+      height: max(0, (bound(layout.minHeight) ?? 0) - padding.top - padding.bottom))
+  }
 }
 
 extension KarnakLayoutInput {
