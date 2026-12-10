@@ -59,6 +59,12 @@ public final class KarnakSplitDetail {
     }
   }
 
+  /// Takes `pane` in place of the one with its id; nothing when the column shows another.
+  package func update(_ pane: SplitPane) {
+    guard self.pane?.id == pane.id else { return }
+    self.pane = pane
+  }
+
   /// The pane `id` has closed: the column goes back to its placeholder and, collapsed, to the column it came from.
   package func dismiss(_ id: String) {
     guard pane?.id == id else { return }

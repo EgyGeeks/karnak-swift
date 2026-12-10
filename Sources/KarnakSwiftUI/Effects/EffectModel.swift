@@ -4,26 +4,17 @@ import KarnakCore
 import SwiftUI
 import UIKit
 
-/// A sheet on screen: its id and the model that follows its child screen.
-struct PresentedSheet: Identifiable {
-  let id: String
-  let model: ScreenModel
-  /// The sheet's background (``SheetRequest/surface``).
-  var surface: Int32?
-}
-
-/// What one screen instance presents: a toast, a dialog and a sheet, one of each at a time, each
+/// What one screen instance presents: a toast, a dialog and an overlay, one of each at a time, each
 /// kind in the order the engine sent it (`docs/renderer-contract.md`, Effects and Dialog
 /// lifecycle). An effect waits until the tree it was computed against is on screen, and while the
 /// screen is hidden (covered, in another tab) it waits in the model and shows once the screen
 /// shows again: it is state with an id, never an event the view could miss. It answers
-/// the engine as each effect ends: a toast when its time is up, a sheet when the user closes it,
+/// the engine as each effect ends: a toast when its time is up, an overlay when the user closes it,
 /// a dialog once it is off screen however it ended.
 @MainActor
 final class EffectModel: ObservableObject {
   @Published private(set) var toast: ToastRequest?
   @Published private(set) var dialog: DialogRequest?
-  @Published private(set) var sheet: PresentedSheet?
   /// The overlay on screen: a stack of the engine's, drawn in its own `NavigationStack`.
   @Published private(set) var overlay: OverlayModel?
   /// The detail pane on screen (`presentation: "detail"`): a stack of the engine's, drawn beside
@@ -41,15 +32,8 @@ final class EffectModel: ObservableObject {
   private var toastTimer: Task<Void, Never>?
   /// Whether the screen is on screen; nothing new is presented while it is hidden.
   private var visible = true
-  /// Opens the screen of a sheet for drawing: the owning ``ScreenModel`` sets it, so the child
+  /// Opens the screen of an overlay's entry for drawing: the owning ``ScreenModel`` sets it, so the child
   /// gets the parent's host hooks and environment.
-  var openChild: @MainActor (SheetRequest) -> ScreenModel = { request in
-    let child = ScreenModel()
-    child.follow(
-      request.screen, environment: ScreenEnvironment.make(colorMode: .light, layoutDirection: .ltr))
-    return child
-  }
-  /// Opens the screen of an overlay's entry for drawing, as ``openChild`` does for a sheet.
   var openOverlayEntry: @MainActor (any ScreenSession) -> ScreenModel = { screen in
     let child = ScreenModel()
     child.follow(
@@ -59,7 +43,7 @@ final class EffectModel: ObservableObject {
   private let pause: @Sendable (Int64) async -> Void
   private let announce: @MainActor (String) -> Void
 
-  private enum Kind { case toast, dialog, sheet, overlay }
+  private enum Kind { case toast, dialog, overlay }
 
   /// - Parameters:
   ///   - pause: Waits this many milliseconds; tests pass a shorter one.
@@ -78,9 +62,15 @@ final class EffectModel: ObservableObject {
   /// conformance suite replaces it to record what a screen reader is told.
   static var announcer: @MainActor (String) -> Void = EffectModel.announceToVoiceOver
 
-  /// How long a dialog or sheet that just left makes the next one of its kind wait: SwiftUI
+  /// How long a dialog or overlay that just left makes the next one of its kind wait: SwiftUI
   /// can't present one while the previous is still animating away.
   static let presentationGap: Int64 = 400
+
+  /// Gives the screens of the open overlay and detail pane the host's latest hooks.
+  func updateHostCallbacks(_ callbacks: KarnakHostCallbacks) {
+    overlay?.updateHostCallbacks(callbacks)
+    detail?.updateHostCallbacks(callbacks)
+  }
 
   /// Answers the engine through `session` from now on.
   func bind(_ session: any ScreenSession) {
@@ -119,7 +109,6 @@ final class EffectModel: ObservableObject {
     toastTimer = nil
     toast = nil
     dialog = nil
-    closeSheet()
     closeOverlay()
     closeDetail()
     pending = []
@@ -147,14 +136,6 @@ final class EffectModel: ObservableObject {
       else { return }
       self.close(id: gone.id)
     }
-  }
-
-  /// The user closed the sheet (swipe or drag indicator).
-  func sheetClosedByUser(id: String) {
-    guard sheet?.id == id else { return }
-    closeSheet()
-    session?.effectDismissed(id)
-    blockThenPromote(.sheet)
   }
 
   /// The user dismissed the overlay (swiped the sheet down): the engine closes the stack, and
@@ -193,9 +174,6 @@ final class EffectModel: ObservableObject {
       let owner = session
       Task { owner?.effectDismissed(gone.id) }
       blockThenPromote(.dialog)
-    } else if sheet?.id == id {
-      closeSheet()
-      blockThenPromote(.sheet)
     } else if overlay?.id == id {
       overlayEnded(id: id)
     } else if detail?.id == id {
@@ -203,12 +181,6 @@ final class EffectModel: ObservableObject {
     } else {
       pending.removeAll { $0.id == id }
     }
-  }
-
-  /// Removes the sheet and stops following its screen. The engine closes the instance.
-  private func closeSheet() {
-    sheet?.model.stop()
-    sheet = nil
   }
 
   private func blockThenPromote(_ kind: Kind) {
@@ -226,9 +198,6 @@ final class EffectModel: ObservableObject {
     if toast == nil, let request = take(\.asToast) { show(request) }
     if dialog == nil, !blockedUntilClear.contains(.dialog), let request = take(\.asDialog) {
       dialog = request
-    }
-    if sheet == nil, !blockedUntilClear.contains(.sheet), let request = take(\.asSheet) {
-      sheet = PresentedSheet(id: request.id, model: openChild(request), surface: request.surface)
     }
     if overlay == nil, !blockedUntilClear.contains(.overlay), let request = take(\.asOverlay) {
       present(request)
@@ -316,7 +285,6 @@ extension EffectRequest {
     switch self {
     case .toast(let request): request.id
     case .dialog(let request): request.id
-    case .sheet(let request): request.id
     case .overlay(let request): request.id
     case .focus(let request): request.id
     case .dismiss(let id): id
@@ -327,7 +295,6 @@ extension EffectRequest {
     switch self {
     case .toast(let request): request.generation
     case .dialog(let request): request.generation
-    case .sheet(let request): request.generation
     case .overlay(let request): request.generation
     case .focus(let request): request.generation
     case .dismiss: -1
@@ -342,10 +309,6 @@ extension EffectRequest {
 
   var asDialog: DialogRequest? {
     if case .dialog(let request) = self { request } else { nil }
-  }
-
-  var asSheet: SheetRequest? {
-    if case .sheet(let request) = self { request } else { nil }
   }
 
   var asOverlay: OverlayRequest? {

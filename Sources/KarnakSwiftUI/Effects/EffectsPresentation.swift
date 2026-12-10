@@ -3,7 +3,7 @@ import SwiftUI
 
 extension View {
   /// Presents the effects of `model` over this view: a toast overlay, a system alert for a
-  /// dialog and a sheet with detents for a sheet.
+  /// dialog and the engine's overlays (``OverlayPresentation``).
   /// A screen that draws its detail pane itself (``DetailPanes``) says so with `hasPanes`;
   /// otherwise a detail shows as a full-screen cover.
   func presentingEffects(_ model: EffectModel, hasPanes: Bool = false) -> some View {
@@ -11,7 +11,7 @@ extension View {
   }
 }
 
-/// A toast overlay, an alert and a sheet for what one screen instance asks to present
+/// A toast overlay, an alert and the overlays for what one screen instance asks to present
 /// (`docs/renderer-contract.md`, Effects). The alert keeps the system look and ignores the
 /// engine's `EffectStyle`; the toast is drawn from it.
 private struct EffectsPresentation: ViewModifier {
@@ -51,15 +51,6 @@ private struct EffectsPresentation: ViewModifier {
         Button(dialog.confirm) { model.choose(.confirm) }
       } message: { dialog in
         if dialog.title != nil { Text(dialog.message) }
-      }
-      .sheet(
-        item: Binding(
-          get: { model.sheet },
-          set: { if $0 == nil, let open = model.sheet { model.sheetClosedByUser(id: open.id) } })
-      ) { presented in
-        SheetScreenView(model: presented.model)
-          .presentationDragIndicator(.visible)
-          .sheetSurface(presented.surface)
       }
   }
 }

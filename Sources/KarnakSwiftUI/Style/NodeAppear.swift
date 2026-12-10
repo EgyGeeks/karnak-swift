@@ -11,7 +11,8 @@ extension EnvironmentValues {
   @Entry var karnakScreenViewport: CGRect?
 
   /// Whether the screen is kept in the view tree under another one (an entry of a detail pane
-  /// below the top one): laid out for its state, but nothing in it is visible.
+  /// below the top one): laid out for its state, but nothing in it is visible, so its `appear` and `near` reports are
+  /// held. Countdowns and loops follow ``karnakStandsStill``, which is also true for a screen its detail pane covers.
   @Entry var karnakCovered = false
 }
 

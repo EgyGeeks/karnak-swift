@@ -67,7 +67,7 @@ protocol ScreenSession: AnyObject {
   func observeEffects(_ listener: @escaping (EffectRequest) -> Void) -> () -> Void
   /// A button of the dialog `effectId` was activated.
   func dialogButton(_ effectId: String, _ choice: DialogChoice)
-  /// The toast, dialog or sheet `effectId` is off screen for any reason: sent once, after a
+  /// The toast or dialog `effectId` is off screen for any reason: sent once, after a
   /// dialog's ``dialogButton(_:_:)``.
   func effectDismissed(_ effectId: String)
   /// The floating view `key` (`ResolvedFloating.key`) ended for `reason`, which the renderer decided: its timer ran out,

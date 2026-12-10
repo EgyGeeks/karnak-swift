@@ -4,21 +4,29 @@ import SwiftUI
 /// Draws the overlay of an ``EffectModel``: a bottom sheet or a full-screen cover, each holding a
 /// `NavigationStack` over the overlay's contained stack, so a push inside stays inside and the
 /// system back and swipe work. It sits on a view of its own: SwiftUI allows one sheet modifier
-/// per view, and the screen's `show_sheet` sheet uses the screen's.
+/// per view.
 struct OverlayPresentation: View {
   @ObservedObject var model: EffectModel
   /// Whether the screen draws its detail pane itself (``DetailPanes``).
   var hasPanes = false
+  // Read here, not in the overlay: a scheme or direction the app forces on the screen applies to its overlays too.
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.layoutDirection) private var layoutDirection
+  @Environment(\.karnakDeviceSizes) private var injectedDevice
 
   var body: some View {
     Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
       .sheet(item: overlay(.sheet)) { presented in
         ContainedStackView(overlay: presented, fillsSpace: false)
+          .overlayContainer(presented, environment: environment(width:))
+          .shownAboveItsScreen()
           .presentationDragIndicator(.visible)
           .sheetSurface(presented.surface)
       }
       .fullScreenCover(item: overlay(.modal)) { presented in
         ContainedStackView(overlay: presented, fillsSpace: true)
+          .overlayContainer(presented, environment: environment(width:))
+          .shownAboveItsScreen()
       }
       .background(detailCover)
   }
@@ -34,8 +42,15 @@ struct OverlayPresentation: View {
             set: { if $0 == nil { model.detailClosedByUser() } })
         ) { presented in
           ContainedStackView(overlay: presented, fillsSpace: true)
+            .overlayContainer(presented, environment: environment(width:))
+            .shownAboveItsScreen()
         }
     }
+  }
+
+  private func environment(width: Double) -> ScreenEnvironment {
+    (injectedDevice ?? DeviceSizes.current).environment(
+      colorScheme: colorScheme, layoutDirection: layoutDirection, width: width)
   }
 
   private func overlay(_ presentation: KarnakPresentation) -> Binding<OverlayModel?> {
@@ -130,7 +145,9 @@ struct OverlayScreenView: View {
   @Environment(\.karnakOverlayNavigationBar) private var navigationBar
 
   var body: some View {
-    phaseView.presentingEffects(model.effects)
+    // One view in every phase, so it knows whether it is hidden.
+    ZStack { phaseView }.standsStillWhileHidden()
+      .presentingEffects(model.effects)
       .background {
         Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
           .screenNavigationBar(hidden: pushed && model.hidesNavigationBar(host: navigationBar))

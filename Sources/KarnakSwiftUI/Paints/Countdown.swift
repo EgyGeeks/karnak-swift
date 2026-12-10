@@ -1,5 +1,6 @@
 import Foundation
 import KarnakCore
+import SwiftUI
 
 /// When a paragraph with a live countdown redraws: at each instant the floored time left drops a second, which is a
 /// second of the server's clock, not of the device's (`docs/renderer-contract.md`, Countdown). Every paragraph of one
@@ -29,21 +30,39 @@ struct Countdown {
   }
 }
 
+/// The dates a paragraph with a countdown is drawn at: its ticks, or only the one it is at while it is held
+/// (`karnakStandsStill`), so a held paragraph wakes for nothing.
+struct CountdownSchedule: TimelineSchedule {
+  let countdown: Countdown
+  let isHeld: Bool
+
+  func entries(
+    from startDate: Date, mode: TimelineScheduleMode
+  ) -> PrefixSequence<PeriodicTimelineSchedule.Entries> {
+    PeriodicTimelineSchedule(from: countdown.firstTick, by: 1)
+      .entries(from: startDate, mode: mode)
+      .prefix(isHeld ? 1 : .max)
+  }
+}
+
 /// Raises a text's `elapsed` once, when one of its countdowns reaches zero after a tick saw it with time left
 /// (`docs/renderer-contract.md`, Countdown; the engine's `CountdownElapse`). A new paragraph, with other countdowns,
-/// starts over.
+/// starts over. A covered text (`karnakStandsStill`) sees and raises nothing: covered time is time it was not shown, so
+/// one that ends while covered raises `elapsed` once it is shown again, when it was shown with time left before, and
+/// never when it was not.
 @MainActor
 final class ElapsedWatch {
   private var countdowns: [ResolvedCountdown] = []
   private var elapse: CountdownElapse?
 
-  /// Whether `paragraph` raises `elapsed` at `nowMillis`.
-  func elapsed(_ paragraph: ResolvedParagraph, at nowMillis: Int64) -> Bool {
-    elapsed(paragraph.runs.compactMap(\.countdown), at: nowMillis)
+  /// Whether `paragraph` raises `elapsed` at `nowMillis`; never while it `standsStill`.
+  func elapsed(_ paragraph: ResolvedParagraph, at nowMillis: Int64, standsStill: Bool) -> Bool {
+    elapsed(paragraph.runs.compactMap(\.countdown), at: nowMillis, standsStill: standsStill)
   }
 
-  /// Whether a text showing `current` raises `elapsed` at `nowMillis`.
-  func elapsed(_ current: [ResolvedCountdown], at nowMillis: Int64) -> Bool {
+  /// Whether a text showing `current` raises `elapsed` at `nowMillis`; never while it `standsStill`.
+  func elapsed(_ current: [ResolvedCountdown], at nowMillis: Int64, standsStill: Bool) -> Bool {
+    if standsStill { return false }
     if elapse == nil || current != countdowns {
       countdowns = current
       elapse = CountdownElapse(countdowns: current)

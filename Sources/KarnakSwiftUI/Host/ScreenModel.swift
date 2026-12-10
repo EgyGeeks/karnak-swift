@@ -91,15 +91,12 @@ final class ScreenModel {
 
   init(effects: EffectModel = EffectModel()) {
     self.effects = effects
-    effects.openChild = { [weak self] request in
-      self?.followChild(request.screen) ?? ScreenModel()
-    }
     effects.openOverlayEntry = { [weak self] screen in
       self?.followChild(screen) ?? ScreenModel()
     }
   }
 
-  /// A model for a child instance the engine opened (a sheet's, an overlay entry's), with this
+  /// A model for a child instance the engine opened (an overlay entry's), with this
   /// screen's hooks and environment.
   private func followChild(_ session: any ScreenSession) -> ScreenModel {
     let child = ScreenModel()
@@ -247,7 +244,7 @@ final class ScreenModel {
     contentReadyHandler = onContentReady
     self.callbacks = callbacks
     if bridge.update(callbacks) { session?.setHostActions(bridge.hostActions) }
-    effects.sheet?.model.updateHostCallbacks(callbacks)
+    effects.updateHostCallbacks(callbacks)
   }
 
   /// Closes the open screen, if any. A screen the model owns goes back to loading, so a view that appears again never
@@ -306,12 +303,12 @@ final class ScreenModel {
     effects.restoreDetail(stack, forms: screens.map(\.forms))
   }
 
-  /// Resolves the content again when the color scheme or layout direction changed.
+  /// Resolves the content again when the color scheme, the layout direction or the size class changed. The screens of
+  /// an overlay follow their own container (``OverlayContainer``).
   func setEnvironment(_ environment: ScreenEnvironment) {
     guard !environment.isEqual(self.environment) else { return }
     self.environment = environment
     session?.setEnvironment(environment)
-    effects.sheet?.model.setEnvironment(environment)
   }
 
   private func receive(_ state: ScreenState) {

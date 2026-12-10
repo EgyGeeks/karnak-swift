@@ -5,9 +5,9 @@ import UIKit
 /// `canvas`: the node's draw list in a SwiftUI `Canvas` (`docs/renderer-contract.md`, Canvas; ADR 0037, D12 and D20),
 /// drawn in the view box's space scaled to the node's box by `contentScale`, clipped to the box and flipped when
 /// `mirrorInRtl` and the layout is right-to-left. A canvas with a loop is redrawn by a `TimelineView(.animation)`
-/// that runs only while the canvas is on screen and in the foreground and Reduce Motion is off; a canvas that isn't
-/// running draws every loop at its `rest`. To assistive technology it is the node's one image (`semantics`); its ops
-/// are never exposed.
+/// that runs only while the canvas is on screen and not covered (`karnakStandsStill`), the app is in the foreground and
+/// Reduce Motion is off; a canvas that isn't running draws every loop at its `rest`. To assistive technology it is the
+/// node's one image (`semantics`); its ops are never exposed.
 struct CanvasView: View {
   /// The canvas.
   let canvas: ResolvedCanvas
@@ -18,6 +18,7 @@ struct CanvasView: View {
   @Environment(\.displayScale) private var displayScale
   @Environment(\.karnakFonts) private var fonts
   @Environment(\.karnakImageLoader) private var loader
+  @Environment(\.karnakStandsStill) private var standsStill
   @State private var onScreen = true
   @State private var box = CGSize.zero
   @State private var images = CanvasImages()
@@ -37,7 +38,12 @@ struct CanvasView: View {
     .accessibilityElement(children: .ignore)
   }
 
-  private var running: Bool { canvas.loops && onScreen && scenePhase == .active && !reduceMotion }
+  private var running: Bool {
+    canvas.loops
+      && LoopFrame.runs(
+        onScreen: onScreen, standsStill: standsStill, active: scenePhase == .active,
+        reduceMotion: reduceMotion)
+  }
 
   private var viewBox: CGSize {
     CGSize(width: canvas.viewBoxWidth, height: canvas.viewBoxHeight)

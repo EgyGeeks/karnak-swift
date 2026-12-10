@@ -38,22 +38,28 @@ private struct ThemedParagraph: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.karnakActions) private var actions
   @Environment(\.karnakScreenLocale) private var locale
+  @Environment(\.karnakStandsStill) private var standsStill
   @State private var watch = ElapsedWatch()
 
   var body: some View {
     if let tick = Countdown(paragraph) {
-      TimelineView(.periodic(from: tick.firstTick, by: 1)) { timeline in
+      TimelineView(CountdownSchedule(countdown: tick, isHeld: standsStill)) { timeline in
         let nowMillis = Int64((timeline.date.timeIntervalSince1970 * 1000).rounded())
         content(nowMillis: nowMillis)
           .onChange(of: nowMillis, initial: true) { _, now in raiseElapsed(at: now) }
       }
+      // A new timeline once it is shown again: the held one may still give the date it was held at, and a countdown that
+      // ended before it was first shown would count as seen with time left.
+      .id(standsStill)
     } else {
       content(nowMillis: nil)
     }
   }
 
   private func raiseElapsed(at nowMillis: Int64) {
-    guard let elapsed, watch.elapsed(paragraph, at: nowMillis) else { return }
+    guard let elapsed, watch.elapsed(paragraph, at: nowMillis, standsStill: standsStill) else {
+      return
+    }
     actions.event(elapsed, payload: elapsedPayload, byUser: false)
   }
 

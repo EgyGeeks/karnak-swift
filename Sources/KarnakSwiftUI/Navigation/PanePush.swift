@@ -22,11 +22,14 @@ struct PanePushLevel: View {
   @ObservedObject var overlay: OverlayModel
   /// How many of the pane's entries lie below this one.
   let depth: Int
-  /// The environment of the pane's screens: the size class of the stack they are pushed on.
+  /// The environment of the screen that opened the pane, with the size class of the stack. Its color mode and direction
+  /// may be old (``PushedAppearance``).
   let environment: ScreenEnvironment
   /// Hears the width of the stack, which the covered screen can't measure: it is out of the window.
   var onWidth: (CGFloat) -> Void = { _ in }
   @State private var shown: OverlayEntry?
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.layoutDirection) private var layoutDirection
 
   var body: some View {
     let current = overlay.entries.indices.contains(depth) ? overlay.entries[depth] : nil
@@ -34,10 +37,16 @@ struct PanePushLevel: View {
       if let entry = current ?? shown {
         ContainedEntryView(entry: entry, fillsSpace: true, onHeight: { _ in }, pushed: true)
           .id(entry.id)
-          .task(id: PaneEnvironmentKey(environment, entries: [entry.id])) {
-            entry.model?.setEnvironment(environment)
-          }
+          // Said here too: SwiftUI builds an entry covered before its own push has ended anew, and never hides the new one.
+          .standsStill(overlay.entries.count > depth + 1)
       }
+    }
+    .onChange(
+      of: LevelEnvironment(
+        overlay: ObjectIdentifier(overlay), opener: environment, stack: stackEnvironment),
+      initial: true
+    ) {
+      overlay.setPushedEnvironment(opener: environment, stack: stackEnvironment, depth: depth)
     }
     .onChange(of: current?.id, initial: true) { if let current { shown = current } }
     .onGeometryChange(for: CGFloat.self, of: \.size.width) { onWidth($0) }
@@ -52,19 +61,21 @@ struct PanePushLevel: View {
         overlay: overlay, depth: depth + 1, environment: environment, onWidth: onWidth)
     }
   }
+
+  /// ``environment`` with the color mode and the direction this level inherits from the stack.
+  private var stackEnvironment: ScreenEnvironment {
+    environment.withChanges(
+      colorMode: colorScheme == .dark ? .dark : .light,
+      layoutDirection: layoutDirection == .rightToLeft ? .rtl : .ltr,
+      sizeClass: environment.sizeClass, reachableSizeClasses: environment.reachableSizeClasses)
+  }
 }
 
-/// The pane's screens take the size class of the pane, not of the screen that opened it: what a change of it is.
-struct PaneEnvironmentKey: Equatable {
-  let sizeClass: String
-  let reach: String
-  let entries: [String]
-
-  init(_ environment: ScreenEnvironment, entries: [String]) {
-    sizeClass = environment.sizeClass.wire
-    reach = environment.sizeReach.reachableHeader
-    self.entries = entries
-  }
+/// What a level tells its pane, when any of it changes.
+private struct LevelEnvironment: Equatable {
+  let overlay: ObjectIdentifier
+  let opener: ScreenEnvironment
+  let stack: ScreenEnvironment
 }
 
 /// Tells whether the view it sits in is shown by a navigation controller, which a `NavigationStack` is backed by. The

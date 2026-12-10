@@ -94,9 +94,8 @@ extension View {
   ///     over `.karnakDestinations()`.
   ///   - onScreen: Called with every screen the SDK shows or ends, for analytics
   ///     (``KarnakScreenEvent``): the screens of your stack, of a `modal`, a `sheet` or a `detail`
-  ///     pane, the screens of a `show_sheet` and the steps of a flow, with the flow's id, revision
-  ///     and step. Ids only, never a param. Your own start screen has no entry and is yours to
-  ///     report. It runs on the main thread.
+  ///     pane, and the steps of a flow, with the flow's id, revision and step. Ids only, never a
+  ///     param. Your own start screen has no entry and is yours to report. It runs on the main thread.
   ///   - overlays: Who draws the screens that open as a `modal` or a `sheet`.
   ///     ``KarnakOverlays/sdk``, the default, draws them in the SDK's contained stack, also for a
   ///     screen your own router drew, so `onNavigation` hears only requests for your stack.

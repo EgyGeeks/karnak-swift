@@ -1,4 +1,5 @@
 import Foundation
+import KarnakCore
 
 /// One entry of a contained stack: the model that follows a Karnak screen's instance, or the
 /// native route the app draws.
@@ -30,6 +31,10 @@ final class OverlayModel: ObservableObject, Identifiable {
   private let endedByRenderer: Bool
   private let makeModel: @MainActor (any ScreenSession) -> ScreenModel
   private var models: [String: ScreenModel] = [:]
+  /// The environment of the container the stack is drawn in; nil until that is measured.
+  private var environment: ScreenEnvironment?
+  /// How a pushed detail pane gets its color mode and direction; nil until it is pushed.
+  private var pushedAppearance: PushedAppearance?
   private var stopObserving: (() -> Void)?
 
   init(
@@ -60,6 +65,34 @@ final class OverlayModel: ObservableObject, Identifiable {
     models = [:]
   }
 
+  /// Gives the entries' screens the host's latest hooks.
+  func updateHostCallbacks(_ callbacks: KarnakHostCallbacks) {
+    for entry in entries { entry.model?.updateHostCallbacks(callbacks) }
+  }
+
+  /// Resolves the entries' screens for the container they are drawn in, not for the screen that opened them. A screen
+  /// pushed later starts with `environment`.
+  func setEnvironment(_ environment: ScreenEnvironment) {
+    self.environment = environment
+    for entry in entries { entry.model?.setEnvironment(environment) }
+  }
+
+  /// Resolves the screens of a pushed detail pane for the level `depth` entries above its first, which inherits the
+  /// color mode and the direction of `stack`, with `opener` the environment of the screen that opened the pane. Only the
+  /// top level is heard once the pane is pushed: one below it is covered, and what it inherits may be old.
+  func setPushedEnvironment(opener: ScreenEnvironment, stack: ScreenEnvironment, depth: Int) {
+    guard pushedAppearance == nil || entries.count == depth + 1 else { return }
+    var appearance = pushedAppearance ?? PushedAppearance()
+    setEnvironment(appearance.environment(opener: opener, stack: stack))
+    pushedAppearance = appearance
+  }
+
+  /// The pane is about to be pushed over the screen it was beside, whose color mode and direction are up to date: they
+  /// are compared with the stack's again.
+  func willPushFromBeside() {
+    pushedAppearance = nil
+  }
+
   /// The user swiped the sheet down: the whole overlay goes.
   func dismissedByUser() {
     entries.first.map { stack.entryRemoved($0.id) }
@@ -81,10 +114,16 @@ final class OverlayModel: ObservableObject, Identifiable {
       guard let screen = session.screen else {
         return OverlayEntry(id: session.id, model: nil, route: session.route)
       }
-      let model = models[session.id] ?? makeModel(screen)
+      let model = models[session.id] ?? open(screen)
       models[session.id] = model
       return OverlayEntry(id: session.id, model: model, route: nil, params: session.params)
     }
     if sessions.isEmpty { onEnded() }
+  }
+
+  private func open(_ screen: any ScreenSession) -> ScreenModel {
+    let model = makeModel(screen)
+    if let environment { model.setEnvironment(environment) }
+    return model
   }
 }

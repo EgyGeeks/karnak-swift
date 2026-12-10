@@ -102,14 +102,35 @@ struct ListRow: View {
     )
     .equatable()
     .modifier(FrameReport(key: node.key.value))
-    .frame(maxWidth: .infinity, alignment: alignment(align))
+    .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment(align), vertical: .top))
+    .modifier(LazyRowFloor())
   }
 
-  private func alignment(_ align: KarnakSelfAlignment?) -> Alignment {
+  private func alignment(_ align: KarnakSelfAlignment?) -> HorizontalAlignment {
     switch align {
     case .center: .center
     case .end: .trailing
     default: .leading
     }
+  }
+}
+
+/// Keeps a lazy row's slot from being exactly 0 points tall, so a list whose first rows draw nothing (a custom node's
+/// 0-height fallback, a host renderer that draws 0 pt) still draws the rest (#3955).
+///
+/// A `LazyVStack` whose first two rows are exactly 0 pt tall lays out none of its rows: its content is only its padding,
+/// whatever follows (`LazyRowFloorTests` holds this case). In manual experiments on iOS 27.2, one such row, two further
+/// down, or rows a hair taller (1e-9 pt) drew normally. Apple documents that a lazy stack sizes the rows it hasn't
+/// placed from "the average size of views that have been placed before" (WWDC26, Dive into lazy stacks and scrolling
+/// with SwiftUI: https://developer.apple.com/videos/play/wwdc2026/321/); the collapse at exactly zero is not
+/// documented, only shown by experiment. So the slot has a floor far below a pixel: the node inside keeps its own 0-height frame at
+/// the slot's top, and the rows below move by a millionth of a point per empty row, which no screen can show. The
+/// list's spacing is unchanged.
+struct LazyRowFloor: ViewModifier {
+  /// The floor, in points.
+  static let height: CGFloat = 1e-6
+
+  func body(content: Content) -> some View {
+    content.frame(minHeight: Self.height, alignment: .top)
   }
 }

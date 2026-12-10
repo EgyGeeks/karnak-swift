@@ -102,10 +102,28 @@ extension InputText {
 let optionTrailingGap: CGFloat = 4
 
 extension ResolvedOption {
-  /// The option's label, then its trailing text (a price or a count) when it has one, as VoiceOver reads the option.
+  /// The option's label, then its trailing text (a price or a count), as VoiceOver reads the option; an empty one is
+  /// left out with its comma.
   var spokenLabel: String {
-    guard let trailing else { return label.words }
-    return "\(label.words), \(trailing.words)"
+    [label.words, trailing?.words ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+  }
+}
+
+/// What a radio or checkbox option draws after its indicator: its slot, drawn from the screen's own nodes
+/// in place of the label and the trailing text, else those texts. The slot is decoration: the row stays named by
+/// ``ResolvedOption/spokenLabel``, so the slot is always hidden from accessibility.
+@MainActor @ViewBuilder
+func optionContent(_ option: ResolvedOption) -> some View {
+  if let slot = option.slot {
+    NodeView(node: slot, placement: .standalone).equatable()
+      .accessibilityHidden(true)
+  } else {
+    InputTextView(option.label)
+    if let trailing = option.trailing {
+      // A price or a count at the row's trailing edge (ADR 0034, D9).
+      Spacer(minLength: optionTrailingGap)
+      InputTextView(trailing)
+    }
   }
 }
 

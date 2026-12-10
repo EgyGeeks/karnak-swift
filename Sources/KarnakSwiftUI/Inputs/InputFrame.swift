@@ -37,7 +37,7 @@ extension ChildPlacement {
 
 /// Hides a hidden input from VoiceOver. Applied only when hidden: `accessibilityHidden(false)` would expose the texts
 /// the control reads.
-private struct HiddenInput: ViewModifier {
+struct HiddenInput: ViewModifier {
   let hidden: Bool
 
   func body(content: Content) -> some View {

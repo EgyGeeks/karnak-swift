@@ -15,9 +15,8 @@ public enum KarnakScreenEventKind: String, Sendable {
 /// because screen params can carry personal data.
 ///
 /// It covers every screen that has an entry in the SDK's navigation: an `open_screen` on the
-/// host's stack, in a `modal`, a `sheet` or a `detail` pane, the screens of a `show_sheet` and the
-/// steps of a flow. A screen the host places itself, with no entry id (its start screen), is the
-/// host's to report.
+/// host's stack, in a `modal`, a `sheet` or a `detail` pane, and the steps of a flow. A screen the
+/// host places itself, with no entry id (its start screen), is the host's to report.
 public struct KarnakScreenEvent: Equatable, Sendable {
   /// ``KarnakScreenEventKind/shown`` or ``KarnakScreenEventKind/closed``.
   public let kind: KarnakScreenEventKind
@@ -27,8 +26,7 @@ public struct KarnakScreenEvent: Equatable, Sendable {
   /// whatever the request was, ``KarnakPresentation/modal``, ``KarnakPresentation/sheet`` or
   /// ``KarnakPresentation/detail``.
   public let presentation: KarnakPresentation
-  /// The id of the entry the screen shows; nil for the child of a `show_sheet`. It pairs a shown
-  /// with its closed.
+  /// The id of the entry the screen shows. It pairs a shown with its closed.
   public let entryId: String?
   /// The id of the flow the screen is a step of, or nil.
   public let flow: String?

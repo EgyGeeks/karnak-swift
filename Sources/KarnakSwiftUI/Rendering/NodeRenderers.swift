@@ -259,7 +259,7 @@ enum NodeRenderers {
         AnyView(SwitchView(toggle: toggle, placement: placement))
       })
     table["radio_group"] = .of(
-      ResolvedRadioGroup.self, drawsOwnBox: true,
+      ResolvedRadioGroup.self, drawsOwnBox: true, children: { $0.children },
       draw: { group, placement in
         AnyView(RadioGroupView(group: group, placement: placement))
       })
@@ -274,10 +274,17 @@ enum NodeRenderers {
         AnyView(SegmentedView(control: control, placement: placement))
       })
     table["checkbox_group"] = .of(
-      ResolvedCheckboxGroup.self, drawsOwnBox: true,
+      ResolvedCheckboxGroup.self, drawsOwnBox: true, children: { $0.children },
       draw: { group, placement in
         AnyView(CheckboxGroupView(group: group, placement: placement))
       })
+    // The tree form of a choice (ADR 0068): drawn only in their group's `ChoiceScope`.
+    table["choice_option"] = .of(
+      ResolvedChoiceOption.self, drawsOwnBox: true,
+      draw: { option, placement in AnyView(ChoiceOptionView(node: option, placement: placement)) })
+    table["choice_section"] = .of(
+      ResolvedChoiceSection.self, children: { $0.children },
+      draw: { section, _ in AnyView(ChoiceSectionView(section: section)) })
     return table
   }
 }

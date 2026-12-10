@@ -88,7 +88,7 @@ public struct KarnakSubmitResponse: @unchecked Sendable {
 /// Answers the submissions of one form id in the app instead of the server: sign-in, whose password stays in the app.
 /// It runs off the main thread and owns its timeouts. When the screen closes first it runs to its end, and its answer
 /// is dropped. What it throws, or an answer that is no submit response, fails
-/// the submission: the button's `failureMessage`, else the host's `onSubmitError`.
+/// the submission: the `submit`'s `onError` runs, else the host's `onSubmitError`.
 public typealias KarnakFormHandler =
   @Sendable (_ submission: KarnakFormSubmission) async throws -> KarnakSubmitResponse
 

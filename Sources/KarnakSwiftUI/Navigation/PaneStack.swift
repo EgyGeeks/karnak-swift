@@ -31,6 +31,7 @@ struct PaneStackView: View {
             .accessibilityElement(children: .contain)
             .accessibilityHidden(!isTop)
             .environment(\.karnakCovered, !isTop)
+            .standsStill(!isTop)
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

@@ -1,22 +1,6 @@
 import SwiftUI
 
 extension View {
-  /// Sizes the sheet this view is the content of to the view's own height, up to the sheet's
-  /// large detent. The view is laid out inside the sheet's bound, so a weighted `list` takes its
-  /// content height and then scrolls, and the height follows the content as it changes.
-  func fitsSheet() -> some View { modifier(SheetFit()) }
-}
-
-private struct SheetFit: ViewModifier {
-  /// The content's ideal height, once measured.
-  @State private var height: CGFloat?
-
-  func body(content: Content) -> some View {
-    content.measuredForSheet { height = $0 }.presentationDetents([.measured(height)])
-  }
-}
-
-extension View {
   /// Lays this view out inside the sheet's bound, whatever its ideal height is, and reports that
   /// ideal height: the view, plus the insets around it the sheet covers (a navigation bar above, the
   /// home indicator below). The keyboard is not one of them: it covers the sheet, and a height that

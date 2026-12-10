@@ -10,6 +10,8 @@ import SwiftUI
 package protocol DetailColumnHost: AnyObject {
   /// Shows `pane` in the column in place of any other.
   func present(_ pane: SplitPane)
+  /// Takes `pane` in place of the one with its id, when the column shows that one: its environment has changed.
+  func update(_ pane: SplitPane)
   /// The pane `id` has closed.
   func dismiss(_ id: String)
 }
@@ -43,7 +45,8 @@ package struct DetailColumnContent<Placeholder: View>: View {
   package var body: some View {
     Group {
       if let pane {
-        PaneColumnStack(overlay: pane.overlay, environment: pane.environment(Double(width ?? 0)))
+        ContainedStackView(overlay: pane.overlay, fillsSpace: true, showsRootBar: true)
+          .overlayEnvironment(width.map { pane.environment(Double($0)) }, of: pane.overlay)
           // A new pane starts its own stack.
           .id(pane.id)
       } else {
@@ -52,19 +55,6 @@ package struct DetailColumnContent<Placeholder: View>: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .measuringContainerWidth($width)
-  }
-}
-
-private struct PaneColumnStack: View {
-  @ObservedObject var overlay: OverlayModel
-  let environment: ScreenEnvironment
-
-  var body: some View {
-    ContainedStackView(overlay: overlay, fillsSpace: true, showsRootBar: true)
-      .task(id: PaneEnvironmentKey(environment, entries: overlay.entries.map(\.id))) {
-        // The pane's screens take the size class of the column, not of the screen that opened it.
-        for entry in overlay.entries { entry.model?.setEnvironment(environment) }
-      }
   }
 }
 
@@ -81,12 +71,20 @@ struct SendsDetailToColumn: ViewModifier {
     content.onChange(of: effects.detail?.id, initial: true) { old, new in
       if let old, old != new { column.dismiss(old) }
       lease.release()
-      guard let detail = effects.detail else { return }
-      let effects = effects
-      column.present(
-        SplitPane(
-          overlay: detail, environment: environment, close: { effects.detailClosedByUser() }))
-      lease.hold(detail.id, in: column)
+      guard let pane else { return }
+      column.present(pane)
+      lease.hold(pane.id, in: column)
+    }
+    // The pane holds the color scheme, direction and device of when it was sent.
+    .onChange(of: environment(0)) {
+      if let pane { column.update(pane) }
+    }
+  }
+
+  private var pane: SplitPane? {
+    effects.detail.map { [effects] detail in
+      SplitPane(
+        overlay: detail, environment: environment, close: { effects.detailClosedByUser() })
     }
   }
 }

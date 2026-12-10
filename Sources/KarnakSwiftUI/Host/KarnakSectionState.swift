@@ -125,6 +125,7 @@ struct HoistedSectionView<Loading: View, Failure: View>: View {
         .onReceive(AppLifecycle.isActive) { model.setAppActive($0) }
         .onReceive(stackCoverage(stackLevel)) { model.setCovered($0) }
     }
+    .standsStillWhileHidden()
     .measuringContainerWidth($measuredWidth)
     .presentingEffects(model.effects)
   }

@@ -10,8 +10,8 @@ import SwiftUI
 @MainActor
 package final class ShellOverlays: ObservableObject {
   @Published private(set) var current: OverlayModel?
-  /// The engine's side of ``current``, closed when it goes.
-  private var open: TabOverlay?
+  /// Ends the engine's side of ``current``, called when it goes.
+  private var closeStack: (() -> Void)?
   /// The factory of the models that follow each entry's screen, with the host's hooks and environment.
   fileprivate let screens = ScreenModel()
   /// The background of an open `sheet` for the color scheme (dark when true): the theme's surface as the engine's ARGB.
@@ -26,12 +26,20 @@ package final class ShellOverlays: ObservableObject {
   /// Shows `overlay`; nothing for nil, an action item that ran on a tab's stack.
   package func show(_ overlay: TabOverlay?) {
     guard let overlay else { return }
+    show(
+      ControllerStack(overlay.stack, session: { ControllerSession($0) }),
+      as: KarnakPresentation(overlay.presentation), onClose: { overlay.close() })
+  }
+
+  /// Shows `stack` as a `sheet` or a `modal`; `onClose` ends the engine's side of it.
+  func show(
+    _ stack: any StackSession, as presentation: KarnakPresentation, onClose: @escaping () -> Void
+  ) {
     close()
-    let presentation = KarnakPresentation(overlay.presentation)
-    open = overlay
+    closeStack = onClose
     let request = OverlayRequest(
       id: "karnak-tab-\(UUID().uuidString)", generation: 0, presentation: presentation,
-      stack: ControllerStack(overlay.stack, session: { ControllerSession($0) }))
+      stack: stack)
     let model = OverlayModel(request, makeModel: screens.effects.openOverlayEntry)
     model.onEnded = { [weak self, weak model] in
       guard let self, let model, self.current === model else { return }
@@ -43,11 +51,11 @@ package final class ShellOverlays: ObservableObject {
 
   /// Ends the open overlay, if any: its entries leave as cancelled.
   package func close() {
-    let overlay = open
-    open = nil
+    let closeStack = closeStack
+    self.closeStack = nil
     current?.stop()
     current = nil
-    overlay?.close()
+    closeStack?()
   }
 
   fileprivate func dismissedByUser() {
@@ -57,6 +65,7 @@ package final class ShellOverlays: ObservableObject {
   fileprivate func update(callbacks: KarnakHostCallbacks, environment: ScreenEnvironment) {
     screens.updateHostCallbacks(callbacks)
     screens.setEnvironment(environment)
+    current?.updateHostCallbacks(callbacks)
   }
 }
 
@@ -79,22 +88,25 @@ private struct ShellOverlayPresenter: ViewModifier {
   func body(content: Content) -> some View {
     // The model keeps the latest hooks and environment (no published state changes), as the screens do.
     // swiftlint:disable:next redundant_discardable_let
-    let _ = overlays.update(callbacks: callbacks, environment: environment)
+    let _ = overlays.update(
+      callbacks: callbacks, environment: environment(width: Double(width ?? 0)))
     content
       .measuringContainerWidth($width)
       .sheet(item: overlay(.sheet)) { presented in
         ContainedStackView(overlay: presented, fillsSpace: false)
+          .overlayContainer(presented, environment: environment(width:))
           .presentationDragIndicator(.visible)
           .sheetSurface(overlays.surface?(colorScheme == .dark))
       }
       .fullScreenCover(item: overlay(.modal)) { presented in
         ContainedStackView(overlay: presented, fillsSpace: true)
+          .overlayContainer(presented, environment: environment(width:))
       }
   }
 
-  private var environment: ScreenEnvironment {
+  private func environment(width: Double) -> ScreenEnvironment {
     (injectedDevice ?? DeviceSizes.current).environment(
-      colorScheme: colorScheme, layoutDirection: layoutDirection, width: Double(width ?? 0))
+      colorScheme: colorScheme, layoutDirection: layoutDirection, width: width)
   }
 
   private func overlay(_ presentation: KarnakPresentation) -> Binding<OverlayModel?> {

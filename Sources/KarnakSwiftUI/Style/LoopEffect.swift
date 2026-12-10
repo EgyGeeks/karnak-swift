@@ -5,14 +5,15 @@ import SwiftUI
 /// the node in its shape, or a pulse's opacity on the node. Drawn only: the box, the siblings and the semantics never
 /// move. Only the band's `Canvas` or the opacity sits inside the `TimelineView(.animation(paused:))`, so a frame
 /// redraws that and never runs the node's body or lays it out. The timeline runs only while the node is on screen, the
-/// scene is active and Reduce Motion is off; otherwise the node draws plain. Every loop reads the system clock, so boxes
-/// of one duration move in step.
+/// scene is active, Reduce Motion is off and the node's screen is shown (`karnakStandsStill`); otherwise the node draws
+/// plain. Every loop reads the system clock, so boxes of one duration move in step.
 struct LoopEffectDrawing: ViewModifier {
   let effect: ResolvedLoopEffect
   let shape: NodeShape
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.layoutDirection) private var layoutDirection
+  @Environment(\.karnakStandsStill) private var standsStill
   @State private var onScreen = false
 
   func body(content: Content) -> some View {
@@ -24,7 +25,8 @@ struct LoopEffectDrawing: ViewModifier {
   @ViewBuilder
   private func looked(_ content: Content) -> some View {
     let running = LoopFrame.runs(
-      onScreen: onScreen, active: scenePhase == .active, reduceMotion: reduceMotion)
+      onScreen: onScreen, standsStill: standsStill, active: scenePhase == .active,
+      reduceMotion: reduceMotion)
     if let shimmer = effect as? ResolvedLoopEffectShimmer {
       content.overlay {
         if running {
@@ -85,9 +87,10 @@ struct LoopFrame {
     self.phase = phase
   }
 
-  /// Whether a loop runs: on screen, in an active scene and with Reduce Motion off.
-  static func runs(onScreen: Bool, active: Bool, reduceMotion: Bool) -> Bool {
-    onScreen && active && !reduceMotion
+  /// Whether a loop runs: on screen and not standing still (`karnakStandsStill`), in an active scene and with Reduce Motion
+  /// off.
+  static func runs(onScreen: Bool, standsStill: Bool, active: Bool, reduceMotion: Bool) -> Bool {
+    onScreen && !standsStill && active && !reduceMotion
   }
 
   /// The x of the band's left edge in a box `width` wide: a box's width before the start edge at phase 0, one past the

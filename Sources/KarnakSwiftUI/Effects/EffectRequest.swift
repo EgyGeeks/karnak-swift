@@ -1,7 +1,7 @@
 import KarnakCore
 
 /// How a renderer that draws its own chrome (the toast) looks, from the engine's `EffectStyle`. The system alert keeps
-/// the system look; a sheet is painted in the style's surface (``SheetRequest/surface``).
+/// the system look; a sheet is painted in the style's surface (``OverlayRequest/surface``).
 struct EffectAppearance {
   /// The container's background, as the engine's ARGB.
   let surface: Int32
@@ -34,17 +34,6 @@ struct DialogRequest {
   let dismiss: String?
 }
 
-/// A sheet the engine asked for: a child screen instance the renderer draws like a screen.
-struct SheetRequest: Identifiable {
-  let id: String
-  let generation: Int64
-  /// The child instance. The engine closes it; the renderer never does.
-  let screen: any ScreenSession
-  /// The sheet's background, the theme's surface as the engine's ARGB (`EffectStyle.surface`), under the home indicator
-  /// too; nil keeps the system's sheet background (tests).
-  var surface: Int32?
-}
-
 /// An overlay the engine asked for (`open_screen` with `presentation` `modal`, `sheet` or
 /// `detail`): a stack the engine owns and the renderer draws with a `NavigationStack` of its own.
 struct OverlayRequest {
@@ -74,7 +63,6 @@ struct FocusRequestValue {
 enum EffectRequest {
   case toast(ToastRequest)
   case dialog(DialogRequest)
-  case sheet(SheetRequest)
   case overlay(OverlayRequest)
   case focus(FocusRequestValue)
   /// Close the effect with this id if it is still shown.
@@ -98,11 +86,6 @@ extension EffectRequest {
         DialogRequest(
           id: dialog.id, generation: dialog.generation, title: dialog.title,
           message: dialog.message, confirm: dialog.confirm.label, dismiss: dialog.dismiss?.label))
-    case let sheet as Sheet:
-      self = .sheet(
-        SheetRequest(
-          id: sheet.id, generation: sheet.generation, screen: makeSession(sheet.screen),
-          surface: sheet.style.surface.value))
     case let overlay as Overlay:
       self = .overlay(
         OverlayRequest(

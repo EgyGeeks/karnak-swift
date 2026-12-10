@@ -137,7 +137,8 @@ struct ScreenPresenter<Loading: View, Failure: View>: View {
   /// detail is a full-screen cover.
   @ViewBuilder
   private func panes<Views: View>(@ViewBuilder _ views: @escaping () -> Views) -> some View {
-    let measured = ZStack(content: views).measuringContainerWidth($measuredWidth)
+    let measured = ZStack(content: views).standsStillWhileHidden()
+      .measuringContainerWidth($measuredWidth)
     if fillsSpace {
       DetailPanes(
         effects: model.effects, startPane: model.startPane, environment: screenEnvironment(width:)

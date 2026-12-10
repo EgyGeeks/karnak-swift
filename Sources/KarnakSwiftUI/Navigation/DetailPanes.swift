@@ -63,8 +63,9 @@ private struct OwnDetailPanes<Content: View>: View {
       // Covered, the screen is still there for its state; a screen reader sees only the pane. The screen is a
       // container of its own, so `accessibilityHidden(false)` lands on that container: without one it lands on
       // every element of the screen, and shows the ones the screen hides (decorations, zero-size anchors).
-      content().accessibilityElement(children: .contain).accessibilityHidden(
-        drawn != nil && !beside)
+      // It stands still too; under a pushed pane it is out of the window, which the screen knows by itself.
+      content().standsStill(drawn != nil && !beside)
+        .accessibilityElement(children: .contain).accessibilityHidden(drawn != nil && !beside)
       if let drawn {
         if beside { DetailDivider() }
         DetailPane(
@@ -109,6 +110,7 @@ private struct OwnDetailPanes<Content: View>: View {
   /// A resize across the classes moves the pane, it doesn't push or pop it: no animation.
   private func setPushes(_ push: Bool) {
     guard pushes != push else { return }
+    if push { effects.detail?.willPushFromBeside() }
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction) { pushes = push }
@@ -192,7 +194,7 @@ private struct DetailDivider: View {
 /// The detail pane: its contained stack (``PaneStackView``) on the system background. Covering
 /// the screen, its first entry shows a back button that closes the pane, as a pushed screen's does.
 struct DetailPane: View {
-  @ObservedObject var overlay: OverlayModel
+  let overlay: OverlayModel
   /// Whether the pane sits beside its screen, where its first entry has no way back.
   let beside: Bool
   let environment: ScreenEnvironment
@@ -201,9 +203,6 @@ struct DetailPane: View {
   var body: some View {
     PaneStackView(overlay: overlay, onRootBack: beside ? nil : onClose)
       .background(Color(uiColor: .systemBackground))
-      .task(id: PaneEnvironmentKey(environment, entries: overlay.entries.map(\.id))) {
-        // The pane's screens take the size class of the pane, not of the screen that opened it.
-        for entry in overlay.entries { entry.model?.setEnvironment(environment) }
-      }
+      .overlayEnvironment(environment, of: overlay)
   }
 }
