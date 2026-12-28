@@ -26,7 +26,18 @@ enum ScreenPhase {
 final class ScreenModel {
   /// What to draw. Every loading the engine reports takes the content away, and so does closing the screen it owns: a
   /// screen opened again draws what its new instance reports, never the closed one's content.
-  private(set) var phase = ScreenPhase.loading
+  /// Stored before the views are told: SwiftUI may draw inside that notice, and hears of no later one (#5192).
+  private(set) var phase: ScreenPhase {
+    get {
+      access(keyPath: \.phase)
+      return storedPhase
+    }
+    set {
+      storedPhase = newValue
+      withMutation(keyPath: \.phase) {}
+    }
+  }
+  @ObservationIgnored private var storedPhase = ScreenPhase.loading
 
   /// The effects the open screen asks to present.
   let effects: EffectModel
