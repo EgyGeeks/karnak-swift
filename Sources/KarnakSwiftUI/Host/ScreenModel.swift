@@ -374,6 +374,12 @@ extension ScreenModel {
   func askSignIn() {
     session?.askSignIn()
   }
+
+  /// Leaves the screen as its own `back` action does, or `nil` when there is no screen to go back to.
+  var wayBack: (() -> Void)? {
+    guard let session, session.canGoBack else { return nil }
+    return { session.goBack() }
+  }
 }
 
 /// What closes a screen when its model is released: set while a screen is open, cleared by

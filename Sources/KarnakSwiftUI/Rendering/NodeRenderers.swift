@@ -189,7 +189,9 @@ enum NodeRenderers {
         AnyView(
           ParagraphView(
             paragraph: text.paragraph, isLabelled: text.semantics.label != nil,
-            elapsed: text.events[elapsedEvent]))
+            elapsed: text.events[elapsedEvent]
+          )
+          .modifier(ReachTarget(key: text.key.value)))
       })
     table["image"] = .of(
       ResolvedImage.self,

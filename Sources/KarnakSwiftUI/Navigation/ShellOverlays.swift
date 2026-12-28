@@ -95,7 +95,6 @@ private struct ShellOverlayPresenter: ViewModifier {
       .sheet(item: overlay(.sheet)) { presented in
         ContainedStackView(overlay: presented, fillsSpace: false)
           .overlayContainer(presented, environment: environment(width:))
-          .presentationDragIndicator(.visible)
           .sheetSurface(overlays.surface?(colorScheme == .dark))
       }
       .fullScreenCover(item: overlay(.modal)) { presented in

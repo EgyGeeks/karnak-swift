@@ -25,6 +25,7 @@ struct InputFrame<Control: View>: View {
     )
     .modifier(NodeAppear(handle: input.onAppear))
     .modifier(NodeNear(handle: input.layout.onNear))
+    .modifier(ReachTarget(key: input.key.value))
   }
 }
 
@@ -61,6 +62,14 @@ extension ResolvedInput {
   var acceptsEdits: Bool { enabled && !readOnly }
 }
 
+extension ResolvedTextField {
+  /// What the field says under its box, which is also its VoiceOver hint: why it did not take an edit (`refusal`), else
+  /// the error, else the helper.
+  func support(refusal: NumberRefusal?) -> InputText? {
+    number?.hint(reason: refusal) ?? error ?? helper
+  }
+}
+
 /// `input` with `active` interactions also on its parts (`styleFor`) while it is interactive, else `input` itself.
 func restyled<Input: ResolvedInput>(_ input: Input, for active: Set<Interaction>) -> Input {
   guard input.interactive, !active.isEmpty else { return input }
@@ -84,6 +93,27 @@ struct PressTrackingStyle: ButtonStyle {
     configuration.label
       .contentShape(Rectangle())
       .onChange(of: configuration.isPressed) { _, isPressed in pressed = isPressed }
+  }
+}
+
+/// An option as one button, drawn in its own style for its pressed, hovered and focused states.
+struct StyledOptionButton<Label: View>: View {
+  let option: ResolvedOption
+  let action: () -> Void
+  @ViewBuilder let label: (ResolvedOption) -> Label
+  @State private var pressed = false
+  @State private var hovered = false
+  @FocusState private var focused: Bool
+
+  var body: some View {
+    Button(action: action) {
+      label(
+        option.styled(
+          for: activeInteractions(pressed: pressed, hovered: hovered, focused: focused)))
+    }
+    .buttonStyle(PressTrackingStyle(pressed: $pressed))
+    .focused($focused)
+    .onHover { hovered = $0 }
   }
 }
 

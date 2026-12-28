@@ -11,6 +11,17 @@ import UIKit
 /// }
 /// ```
 public final class KarnakViewController: UIHostingController<AnyView> {
+  private final class StepBack {
+    var action: (@MainActor () -> Void)?
+  }
+
+  private let formBack: StepBack
+
+  /// What a back button of your own does while Back belongs to the steps of the screen's form: run it instead of popping
+  /// the controller. `nil` while Back leaves the screen (``KarnakScreen/onStepBack(_:)``). The navigation bar's own back
+  /// button needs nothing from you.
+  public var stepBack: (@MainActor () -> Void)? { formBack.action }
+
   /// Creates a controller showing `screenId` with `params`, loaded through `client`, with the
   /// default loading and error views. Images load through `imageLoader`, or through the built-in
   /// loader when it is nil (``SwiftUI/View/karnakImageLoader(_:)``). `entryId` binds the screen to
@@ -35,7 +46,10 @@ public final class KarnakViewController: UIHostingController<AnyView> {
     entryId: String? = nil,
     onFinish: ((_ outcome: String, _ result: [String: Any]) -> Void)? = nil
   ) {
+    let back = StepBack()
+    formBack = back
     let screen = KarnakScreen(screenId, params: params, entryId: entryId, onFinish: onFinish)
+      .onStepBack { back.action = $0 }
       .karnakHost(
         client, onNavigate: onNavigate, onOpenUrl: onOpenUrl, onCustom: onCustom, onTrack: onTrack,
         onDismiss: onDismiss, onOpenScreen: onOpenScreen, onNavigation: onNavigation,

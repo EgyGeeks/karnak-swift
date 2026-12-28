@@ -5,18 +5,27 @@ import SwiftUI
 /// and phone pads have no return key, so while such a field with an `imeAction` has focus, a bar above the keyboard
 /// holds one button at its trailing edge that does what the return key would. Its label is the project's
 /// `keyboard.<action>` string, else the host's string catalog ("Next", "Done", "Go", "Search", "Send"), and is the
-/// button's accessible name.
+/// button's accessible name. While the bar shows, the screen keeps the room iOS leaves out for it (``KeypadRoom``).
 struct KeypadActionKey: ViewModifier {
+  /// The field's key.
+  let field: String
   let keyboard: InputKeyboard
   let imeAction: ImeAction?
   let focused: Bool
   let press: (ImeAction) -> Void
   @Environment(\.karnakResources) private var resources
+  @Environment(\.karnakKeypadRoom) private var room
+
+  /// The key on the bar. Only the focused field adds the bar: SwiftUI gathers the keyboard items of every field on the
+  /// screen.
+  private var shownAction: ImeAction? {
+    focused ? keypadActionKey(keyboard: keyboard, imeAction: imeAction) : nil
+  }
 
   func body(content: Content) -> some View {
+    let showsBar = shownAction != nil
     content.toolbar {
-      // Only the focused field adds the bar: SwiftUI gathers the keyboard items of every field on the screen.
-      if focused, let action = keypadActionKey(keyboard: keyboard, imeAction: imeAction) {
+      if let action = shownAction {
         ToolbarItemGroup(placement: .keyboard) {
           Spacer()
           Button {
@@ -28,6 +37,15 @@ struct KeypadActionKey: ViewModifier {
         }
       }
     }
+    .onAppear { room?.bar(of: field, isShown: showsBar) }
+    .onChange(of: showsBar) { _, isShown in room?.bar(of: field, isShown: isShown) }
+    // An update can give the field another key while it has focus.
+    .onChange(of: field) { old, new in
+      room?.bar(of: old, isShown: false)
+      room?.bar(of: new, isShown: showsBar)
+    }
+    // The field is removed, or its step closes.
+    .onDisappear { room?.bar(of: field, isShown: false) }
   }
 }
 

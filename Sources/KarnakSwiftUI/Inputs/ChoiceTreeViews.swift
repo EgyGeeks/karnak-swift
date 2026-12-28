@@ -101,7 +101,7 @@ struct ChoiceOptionView: View {
 }
 
 /// What a selected option shows in its indicator: a checkbox's check mark, else a radio's dot.
-private struct OptionMark: View {
+struct OptionMark: View {
   let option: ResolvedOption
   let indicator: PartBox
 

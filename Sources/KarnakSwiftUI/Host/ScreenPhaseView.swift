@@ -26,13 +26,14 @@ struct ScreenPhaseView<Loading: View, Failure: View>: View {
         onNear: { model.near($0) },
         onEvent: { model.event($0, payload: $1, byUser: $2, generation: $3) },
         onInput: { model.input($0) }, onFloatingDismiss: { model.floatingDismissed($0, $1) },
-        focus: model.effects.focus, measuresViewport: true,
+        focus: model.effects.focus, steps: model.effects.steps, measuresViewport: true,
         fillsSpace: fillsSpace, hostsSearch: fillsSpace
       )
       .environment(\.karnakRowAnchors, model.gate.anchors)
       .background { ScrollProbe { model.gate.scroll = $0 } }
     case .failed(let error):
-      views.error(of: screenId, error, retry: { model.retry() }, callSite: failure)
+      views.error(
+        of: screenId, error, retry: { model.retry() }, goBack: model.wayBack, callSite: failure)
     case .locked(let reason):
       views.signIn(of: screenId, reason: reason, signIn: { model.askSignIn() })
     }

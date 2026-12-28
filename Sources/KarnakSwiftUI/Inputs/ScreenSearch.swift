@@ -86,11 +86,9 @@ struct ScreenSearchable: ViewModifier {
   let search: ResolvedSearch
   @State private var text: String
   @State private var presented = false
-  @State private var autofocused = false
   @State private var query: SearchQuery
   @Environment(\.karnakInputs) private var inputs
   @Environment(\.karnakActions) private var actions
-  @Environment(\.karnakInputFocus) private var focus
   @Environment(\.autocorrectionDisabled) private var hostAutocorrectionDisabled
 
   init(search: ResolvedSearch) {
@@ -118,33 +116,90 @@ struct ScreenSearchable: ViewModifier {
         query.submit(text, search: search, inputs: inputs, actions: actions)
       }
       .syncsSearchQuery(search, text: $text, query: query, inputs: inputs)
+      .modifier(SystemSearchFocus(search: search, presented: $presented))
+      .textInputAutocapitalization(.never)
+      .autocorrectionDisabled()
+  }
+}
+
+/// The focus of the system's search field, which is not the same as the search being presented: a search stays open
+/// with its query while its field has no focus, after a `HideKeyboard` or a scroll. The engine hears of the field's
+/// focus, and a `FocusRequest` or `autofocus` gives it. iOS 17 can't tell the two apart (`searchFocused` needs iOS 18):
+/// there an open search counts as focused, and a `HideKeyboard` leaves its keyboard open.
+private struct SystemSearchFocus: ViewModifier {
+  let search: ResolvedSearch
+  @Binding var presented: Bool
+  @FocusState private var focused: Bool
+  @State private var autofocused = false
+  @Environment(\.karnakInputs) private var inputs
+  @Environment(\.karnakInputFocus) private var focus
+
+  /// Whether the system tells the field's own focus.
+  private static var seesFocus: Bool {
+    if #available(iOS 18.0, *) { true } else { false }
+  }
+
+  func body(content: Content) -> some View {
+    bound(content)
       .onChange(of: presented) { _, isPresented in
         // A disabled search takes no focus, so nothing is typed into it: the system's field has no disabled state.
         if isPresented, !search.enabled {
           presented = false
-          return
+        } else if !Self.seesFocus {
+          inputs.send(.focusChange(search.key, isPresented))
         }
-        inputs.send(.focusChange(search.key, isPresented))
+      }
+      .onChange(of: focused) { _, isFocused in
+        if search.enabled || !isFocused { inputs.send(.focusChange(search.key, isFocused)) }
       }
       .onChange(of: search.enabled) { _, enabled in
         if !enabled { presented = false }
       }
       .onReceive(focus.requests) { requested in
-        if requested == search.key.value, focus.take(requested), search.enabled { presented = true }
+        guard requested == search.key.value, focus.take(requested, inPage: false) else { return }
+        if search.enabled { takeFocus() }
       }
+      .onReceive(focus.keyboardHides) { hideKeyboard() }
+      // Suggestions cover the screen, so a touch while they show is on the search.
+      .hidesKeyboardOnOutsideTouch(
+        search.hidesKeyboardOnOutsideTouch && !search.suggestions.contains(where: \.enabled),
+        focus: focus, focused: $focused, isElsewhere: true
+      )
       .task(id: search.key.value) { await autofocusOnce() }
-      .textInputAutocapitalization(.never)
-      .autocorrectionDisabled()
+  }
+
+  @ViewBuilder private func bound(_ content: Content) -> some View {
+    if #available(iOS 18.0, *) {
+      content.searchFocused($focused)
+    } else {
+      content
+    }
+  }
+
+  /// Presenting the search focuses its field; one that is open already is focused itself.
+  private func takeFocus() {
+    if presented { focused = true } else { presented = true }
+  }
+
+  /// Only the keyboard goes: the search stays presented, because ending it is the system's Cancel, which clears the
+  /// query. A field without the focus has no keyboard to close.
+  private func hideKeyboard() {
+    if focused {
+      focused = false
+    } else if !Self.seesFocus, presented {
+      // The engine has left the field; the person has not.
+      inputs.send(.focusChange(search.key, true))
+    }
   }
 
   /// Presents the search once, when the screen first draws it with `autofocus`. A request made in the same update as
   /// the field's creation is lost, so it waits for the next turn of the main loop.
   private func autofocusOnce() async {
-    if focus.take(search.key.value) { presented = true }
+    if focus.take(search.key.value, inPage: false) { takeFocus() }
     guard search.autofocus, search.enabled, !autofocused else { return }
     autofocused = true
     await Task.yield()
-    presented = true
+    takeFocus()
   }
 }
 

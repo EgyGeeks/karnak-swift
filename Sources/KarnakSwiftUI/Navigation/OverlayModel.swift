@@ -27,6 +27,14 @@ final class OverlayModel: ObservableObject, Identifiable {
   /// Called when the stack has no entry left: the overlay is over, however it ended.
   var onEnded: () -> Void = {}
 
+  /// Whether a swipe down and a tap outside leave the sheet open now: ``OverlayRequest/staysOpen``, only while the top
+  /// screen shows its content. One that loads or failed has no button to close the sheet.
+  var isHeldOpen: Bool {
+    guard staysOpen, case .content? = entries.last?.model?.phase else { return false }
+    return true
+  }
+
+  private let staysOpen: Bool
   private let stack: any StackSession
   private let endedByRenderer: Bool
   private let makeModel: @MainActor (any ScreenSession) -> ScreenModel
@@ -43,6 +51,7 @@ final class OverlayModel: ObservableObject, Identifiable {
     id = request.id
     presentation = request.presentation
     surface = request.surface
+    staysOpen = request.staysOpen
     stack = request.stack
     endedByRenderer = request.endedByRenderer
     self.makeModel = makeModel
@@ -102,6 +111,11 @@ final class OverlayModel: ObservableObject, Identifiable {
   func popped(toCount count: Int) {
     guard count >= 1, entries.count > count else { return }
     stack.entryRemoved(entries[count].id)
+  }
+
+  /// Ends the top entry, and with the first one the whole overlay.
+  func popTop() {
+    entries.last.map { stack.entryRemoved($0.id) }
   }
 
   private func receive(_ sessions: [StackEntrySession]) {

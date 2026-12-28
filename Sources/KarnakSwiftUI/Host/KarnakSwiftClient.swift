@@ -78,6 +78,7 @@ public final class KarnakSwiftClient: @unchecked Sendable {
     config.renderer = SwiftRendererProfile.make(
       loadingLabel: config.renderer.loadingLabel, custom: components.types)
     config.appVersion = configuration.appVersion
+    config.register(branchKey: configuration.branchKey, data: configuration.data)
     config.debug = configuration.debug
     config.acceptLanguage = configuration.acceptLanguage
     config.acceptLanguageProvider = configuration.acceptLanguageProvider
@@ -104,6 +105,7 @@ public final class KarnakSwiftClient: @unchecked Sendable {
     for (name, value) in configuration.headers { config.setHeader(name: name, value: value) }
     configuration.headerProvider.map { provider in config.addHeaderProvider(provider: provider) }
     config.register(signIn: configuration.onSignInRequired)
+    config.signInPresentation = configuration.signInPresentation.core
     config.refreshToken = configuration.refreshToken.map(refreshTokenBridge)
     config.clientEventsEnabled = configuration.clientEvents.enabled
     config.clientEventsSampleRate = configuration.clientEvents.sampleRate
@@ -171,6 +173,12 @@ public final class KarnakSwiftClient: @unchecked Sendable {
   /// Misuse, such as a blank id, throws in debug.
   public func setUser(id: String?, attributes: [String: Any] = [:]) throws {
     try client.setUser(id: id, attributeValues: converter.convert(attributes))
+  }
+
+  /// Turns a branch preview on, changes it or, with an empty `key`, off. Open screens load again. With a key
+  /// nothing is cached and no events are sent. A store build should not carry a key.
+  public func setBranch(_ key: String, data: KarnakPreviewData = .dev) {
+    client.setBranch(key: key, dataNamed: data.rawValue)
   }
 
   /// Tells the client the language its ``KarnakConfiguration/acceptLanguageProvider`` answers changed: every open
@@ -367,6 +375,12 @@ extension KarnakSwiftClient {
 }
 
 extension KarnakClientConfig {
+  /// The branch preview the client starts with; an empty `branchKey` shows what is live.
+  fileprivate func register(branchKey: String, data: KarnakPreviewData) {
+    self.branchKey = branchKey
+    self.data = data.rawValue
+  }
+
   /// Calls the app's `onSignInRequired`, `hook`, on the main actor with each request wrapped; `nil` sets none.
   fileprivate func register(signIn hook: (@MainActor @Sendable (KarnakSignInRequest) -> Void)?) {
     guard let hook else { return }

@@ -34,6 +34,8 @@ struct ResolvedScreenView: View {
   var onFloatingDismiss: ((String, FloatingDismissReason) -> Void)?
   /// The engine's focus requests for this screen's inputs; without one the view keeps its own, which hears none.
   var focus: InputFocus?
+  /// The steps of this screen's form that moves opened; without one the view shows none from the top.
+  var steps: StepStart?
   /// Receives renderer diagnostics, such as a node type this renderer can't draw.
   var diagnostics: (String) -> Void = RendererDiagnostics.systemLog
   /// Whether the view reads what the window shows of it (``ViewportProbe``), which `actions.appear`
@@ -66,7 +68,20 @@ struct ResolvedScreenView: View {
   /// The rows of this screen that scroll effects follow, kept across updates.
   @State private var scrollAnchors = ScrollAnchorProgress()
 
+  /// Says the errors of the screen's forms and shows their texts, kept across updates.
+  @State private var alert = ScreenAlert()
+
+  /// The space at the end of the screen while a number pad's bar is up; a sheet that measures the screen brings its own.
+  @State private var ownKeypadRoom = KeypadRoom()
+  @Environment(\.karnakSheetKeypadRoom) private var sheetKeypadRoom
+
+  private func placement(ofRoot root: ResolvedNode) -> ChildPlacement {
+    guard NodeRenderers.registration(for: root).isContainer else { return .standalone }
+    return fillsSpace ? .root : .sectionRoot
+  }
+
   var body: some View {
+    let keypadRoom = sheetKeypadRoom ?? ownKeypadRoom
     actions.handler = onAction
     actions.appearHandler = onAppear
     actions.nearHandler = onNear
@@ -75,14 +90,14 @@ struct ResolvedScreenView: View {
     inputs.handler = onInput
     return ZStack(alignment: .topLeading) {
       if let root = screen.root.flatMap(drawnNode) {
-        let fills = fillsSpace && NodeRenderers.registration(for: root).isContainer
-        NodeView(node: root, placement: fills ? .root : .standalone).equatable()
+        NodeView(node: root, placement: placement(ofRoot: root)).equatable()
       }
     }
     .frame(
       maxWidth: fillsSpace ? .infinity : nil, maxHeight: fillsSpace ? .infinity : nil,
       alignment: .topLeading
     )
+    .modifier(KeypadRoomSpace(room: keypadRoom, isEnabled: measuresViewport))
     // `.searchable` on the screen's own content, never on the host's stack (ADR 0043, D5).
     .modifier(ScreenSearch(search: hostsSearch ? ScreenSearch.find(in: screen) : nil))
     .background {
@@ -92,11 +107,27 @@ struct ResolvedScreenView: View {
     .floatingLayer(screen.floating, dismiss: onFloatingDismiss)
     // Over the floating layer, so a floating view's node shows its tooltip above it too.
     .tooltipLayer()
+    .modifier(
+      FollowsAnnouncement(
+        announcement: screen.announcement, instance: ObjectIdentifier(focus ?? ownFocus),
+        alert: alert)
+    )
+    .modifier(FocusReach(focus: focus ?? ownFocus, reach: alert.reach))
+    .background(alignment: .top) {
+      if let steps, screen.steps != nil {
+        StepStartView(start: steps, screen: screen, reach: alert.reach)
+      }
+    }
+    .environment(\.karnakStepStart, screen.steps == nil ? nil : steps)
+    .environment(\.karnakReach, alert.reach)
     .environment(\.karnakTooltips, tooltips)
     .environment(\.karnakScrollAnchors, scrollAnchors)
     .environment(\.karnakActions, actions)
     .environment(\.karnakInputs, inputs)
     .environment(\.karnakInputFocus, focus ?? ownFocus)
+    .environment(\.karnakKeypadRoom, keypadRoom)
+    // The sheet's room is this screen's alone, not a section's that the app draws inside it.
+    .environment(\.karnakSheetKeypadRoom, nil)
     .environment(\.karnakViewport, viewport)
     .environment(\.karnakScreenViewport, viewport)
     .environment(\.layoutDirection, layoutDirection(screen.layoutDirection))

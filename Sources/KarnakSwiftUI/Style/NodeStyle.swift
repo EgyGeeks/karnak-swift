@@ -78,11 +78,16 @@ private struct NodeBox: ViewModifier {
   let contentPosition: ContentPosition
   let content: BoxContent
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.karnakKeypadRoom) private var keypadRoom
 
   /// How `field` moves to a new value (``BoxMotionField``).
   private func animation(of field: BoxMotionField) -> Animation? {
     layout.animation(of: field, reduceMotion: reduceMotion)
   }
+
+  /// How far the background and the border go on below the box: over the space the screen adds at its end for a number
+  /// pad's bar, so no strip of another colour shows behind the bar. Only the root reads the space, so only it redraws.
+  private var overhang: CGFloat { placement.reachesScreenEnd ? keypadRoom?.height ?? 0 : 0 }
 
   /// One axis of the box: its own sizing, or the whole proposal for a root that fills the host.
   private func axis(_ axis: Axis) -> AxisSizing {
@@ -110,10 +115,14 @@ private struct NodeBox: ViewModifier {
       .background {
         NodeBackground(
           shape: shape, fill: layout.background.map(resolvedColor), paint: layout.backgroundTarget,
-          transition: layout.transition(of: "style.background"), shadows: layout.shadows)
+          transition: layout.transition(of: "style.background"), shadows: layout.shadows
+        )
+        .padding(.bottom, -overhang)
       }
       .overlay {
-        if let border = layout.border { NodeBorder(shape: shape, border: border) }
+        if let border = layout.border {
+          NodeBorder(shape: shape, border: border).padding(.bottom, -overhang)
+        }
       }
       .modifier(FieldMotion(value: shape.radius, animation: animation(of: .radius)))
       .loopEffect(layout.loopEffect, shape: shape)

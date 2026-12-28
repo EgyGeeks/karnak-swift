@@ -32,6 +32,9 @@ public struct KarnakHttpConnections: KarnakClientModule {
 
   private static func kotlin(_ connection: KarnakHttpConnection) -> HttpConnectionSwift {
     let kotlin = HttpConnectionSwift(name: connection.name, baseUrl: connection.baseUrl)
+    for (data, url) in connection.dataBaseUrls {
+      kotlin.setDataBaseUrl(data: data.rawValue, url: url)
+    }
     kotlin.allowedPrefixes = connection.allowedPrefixes
     kotlin.allowedHeaders = connection.allowedHeaders
     for write in connection.allowedWrites {

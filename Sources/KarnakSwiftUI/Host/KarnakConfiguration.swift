@@ -23,6 +23,11 @@ public struct KarnakConfiguration {
   /// Receives diagnostics: every recovery, and misuse in release. `nil` logs with `NSLog`.
   /// It must not throw.
   public var log: (@Sendable (String) -> Void)?
+  /// A branch preview key (`docs/integration.md`, Try a branch). Empty, the default, shows what is live. A store
+  /// build should not carry one. Change it while the app runs with ``KarnakSwiftClient/setBranch(_:data:)``.
+  public var branchKey: String = ""
+  /// Whose data a branch is tried with. ``KarnakPreviewData/dev`` by default.
+  public var data: KarnakPreviewData = .dev
   /// The `Accept-Language` value. `nil` sends the user's preferred languages.
   public var acceptLanguage: String?
   /// Answers the `Accept-Language` value for every request, for an app with its own language setting, such as
@@ -47,6 +52,12 @@ public struct KarnakConfiguration {
   /// request gets a final `401`. Show the app's sign-in, then call `resume()` (the action runs once) or `cancel()`.
   /// `nil`, the default, cancels every such action.
   public var onSignInRequired: (@MainActor @Sendable (KarnakSignInRequest) -> Void)?
+  /// How a signed-out person meets a screen marked `auth: "required"` that an `open_screen` action opens
+  /// (`docs/integration.md`, Sign-in gate). ``KarnakSignInPresentation/placeholder``, the default, opens it locked with
+  /// the SDK's sign-in placeholder and asks ``onSignInRequired`` once. ``KarnakSignInPresentation/appFirst`` shows only
+  /// the app's sign-in: it asks ``onSignInRequired`` before anything opens, opens the screen on `resume()` and nothing
+  /// on `cancel()`. Links, tabs and the app's own calls that land on a locked screen show the placeholder either way.
+  public var signInPresentation: KarnakSignInPresentation
   /// The app's one refresh of the person's credentials (`docs/integration.md`, Tokens and refresh): get new ones,
   /// store them where the header providers read them, and return whether you got them. Every credentialed HTTP
   /// connection and auth profile of `KarnakDataHttp` that sets no `refreshToken` of its own uses it, one run at a
@@ -113,8 +124,18 @@ public struct KarnakConfiguration {
     debug = false
     liveUpdates = false
     syncWait = 1
+    signInPresentation = .placeholder
     headers = [:]
     clientEvents = KarnakClientEventsConfiguration()
     modules = []
   }
+}
+
+/// How a locked screen an `open_screen` opens meets a signed-out person: see
+/// ``KarnakConfiguration/signInPresentation``.
+public enum KarnakSignInPresentation: Sendable {
+  /// The screen opens locked, with the SDK's sign-in placeholder, and asks the app once.
+  case placeholder
+  /// Only the app's sign-in: asked before anything opens; the screen opens on `resume()`, nothing on `cancel()`.
+  case appFirst
 }

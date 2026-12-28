@@ -57,9 +57,12 @@ struct FloatingEdgeLayout: Layout {
       let items = placed.filter { $0.slot.top == top }.map { $0.item(in: bounds) }
       distances.merge(FloatingGeometry.stackDistances(items, gap: FloatingGeometry.stackGap)) { $1 }
     }
+    // The engine's sides have the direction applied, and SwiftUI mirrors a layout in a right-to-left screen: undone here.
+    let isMirrored = subviews.layoutDirection == .rightToLeft
     for entry in placed {
+      let left = entry.x(in: bounds)
       let origin = CGPoint(
-        x: bounds.minX + entry.x(in: bounds),
+        x: bounds.minX + (isMirrored ? bounds.width - left - entry.size.width : left),
         y: bounds.minY + entry.y(in: bounds, distance: distances[entry.slot.key]))
       entry.subview.place(at: origin, anchor: .topLeading, proposal: ProposedViewSize(entry.size))
     }

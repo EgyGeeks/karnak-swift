@@ -23,9 +23,17 @@ enum SdkScreenViews {
     KarnakContent(screenJson: screen.screenJson, themeJson: screen.themeJson)
   }
 
-  @ViewBuilder func error(retry: @escaping () -> Void) -> some View {
+  /// The view of a screen that failed as `kind`; `goBack` is its way back, when there is one.
+  @ViewBuilder func error(
+    kind: KarnakScreenError.Kind, retry: @escaping () -> Void, goBack: (() -> Void)?
+  ) -> some View {
     switch self {
-    case .screen: KarnakErrorView(retry: retry)
+    case .screen:
+      if kind == .notFound {
+        KarnakErrorView(goneWith: goBack, retry: retry)
+      } else {
+        KarnakErrorView(retry: retry)
+      }
     case .section: EmptyView()
     }
   }
@@ -75,6 +83,7 @@ struct ScreenStateViews {
   /// The error view of `screenId`; `callSite` is the `error` argument of the call, if it gave one.
   @ViewBuilder func error<Content: View>(
     of screenId: String?, _ error: KarnakScreenError, retry: @escaping () -> Void,
+    goBack: (() -> Void)?,
     callSite: ((KarnakScreenError, _ retry: @escaping () -> Void) -> Content)?
   ) -> some View {
     if let callSite {
@@ -82,7 +91,7 @@ struct ScreenStateViews {
     } else if let states = registry.states(for: screenId) {
       states.error(kind: error.kind, retry: retry)
     } else {
-      sdk.error(retry: retry)
+      sdk.error(kind: error.kind, retry: retry, goBack: goBack)
     }
   }
 }

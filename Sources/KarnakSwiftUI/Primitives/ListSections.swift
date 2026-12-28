@@ -27,7 +27,10 @@ struct ListSection: Identifiable {
   var id: String { pin?.id ?? "start" }
 
   /// The keys of the section's rows, its pinned one first.
-  var keys: [String] { (pin.map { [$0.id] } ?? []) + rows.map(\.id) }
+  var keys: [String] { entries.map(\.id) }
+
+  /// The section's rows, its pinned one first.
+  var entries: [ListEntry] { (pin.map { [$0] } ?? []) + rows }
 
   /// The sections of `list`'s items. The renderer draws every grid whole (#1969), so no item is a grid row; a custom
   /// child the host doesn't draw takes its fallback's place, or none.

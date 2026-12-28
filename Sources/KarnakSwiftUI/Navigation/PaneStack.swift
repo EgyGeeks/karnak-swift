@@ -40,8 +40,10 @@ struct PaneStackView: View {
     .accessibilityAction(.escape) { back?() }
   }
 
-  /// What the back button does: pops the top entry, or at the first entry closes the pane.
+  /// What the back button does: opens the step before in a form of the top entry, pops that entry, or at the first
+  /// entry closes the pane.
   private var back: (() -> Void)? {
+    if let stepBack = overlay.entries.last?.model?.stepBack { return stepBack }
     let count = overlay.entries.count
     if count > 1 { return { overlay.popped(toCount: count - 1) } }
     return onRootBack

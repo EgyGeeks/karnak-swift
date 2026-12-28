@@ -21,6 +21,8 @@ final class RowAnchors {
   private var frames: [String: CGRect] = [:]
   private var captured: Captured?
   private var captures = 0
+  /// Whether no row is held in place: a step that opens is shown from the top, whatever row was read before.
+  private var isPaused = false
   /// The scroll view around the screen, set by its ``ScrollProbe``.
   weak var scroll: ScrollContext?
 
@@ -32,6 +34,17 @@ final class RowAnchors {
     if let delta = Self.shift(from: captured.top, to: frame.minY) { scroll?.shift(by: delta) }
   }
 
+  /// Scrolls to the top for a step that opens: before its tree is drawn (`isDrawn` false), from when on no row is held
+  /// in place, and once it is drawn, which ends that.
+  func showTop(isDrawn: Bool) {
+    captured = nil
+    isPaused = !isDrawn
+    scroll?.moveToTop()
+  }
+
+  /// Holds rows in place again, without a move.
+  func resume() { isPaused = false }
+
   /// Keeps only the frames of the rows of the tree just shown: rows that left it are not anchors.
   func prune(toKeys keys: Set<String>) {
     frames = frames.filter { keys.contains($0.key) }
@@ -40,6 +53,7 @@ final class RowAnchors {
   /// Chooses the row to hold in place: the topmost one that shows in `viewport`. Nothing is held
   /// when no row shows, as the screen has no rows or they are scrolled out.
   func capture(in viewport: CGRect) {
+    guard !isPaused else { return }
     captured = Self.anchor(frames, in: viewport).map { Captured(key: $0.key, top: $0.value.minY) }
     captures += 1
     guard captured != nil else { return }

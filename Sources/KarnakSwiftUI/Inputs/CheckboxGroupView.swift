@@ -7,7 +7,8 @@ import SwiftUI
 /// enabled option sends every value selected then, in the options' flat order, and takes focus from the other
 /// inputs; the option keyed `focusKey` takes the instance's focus requests. Focus moving between options sends nothing: the group reports focus entering and leaving it. While its
 /// options reload they are drawn dimmed and a toggle sends nothing; its notice or options error shows under them
-/// (``ChoiceStatus``).
+/// (``ChoiceStatus``). With `presentation: "sheet"` it is a closed field that opens the options in a sheet instead
+/// (``CheckboxSheetField``).
 struct CheckboxGroupView: View {
   let group: ResolvedCheckboxGroup
   let placement: ChildPlacement
@@ -16,6 +17,14 @@ struct CheckboxGroupView: View {
   @Environment(\.karnakInputFocus) private var focus
 
   var body: some View {
+    if let sheet = group.sheet {
+      CheckboxSheetField(group: group, sheet: sheet, placement: placement)
+    } else {
+      inPage
+    }
+  }
+
+  @ViewBuilder private var inPage: some View {
     let drawn = restyled(group, for: focusedOption != nil ? [.focused] : [])
     let status = ChoiceStatus(drawn)
     InputFrame(input: drawn, placement: placement, label: drawn.label, support: drawn.error) {
@@ -50,11 +59,19 @@ struct CheckboxGroupView: View {
 
   private func toggle(_ option: ResolvedChoiceOption) {
     focus.moved(to: group.key.value)
-    guard group.acceptsEdits, !group.busy, option.option.enabled else { return }
-    let value = option.option.value
-    let chosen = group.options.map(\.option).filter {
-      $0.value == value ? !$0.selected : $0.selected
+    if let values = group.values(toggling: option.option.value) {
+      inputs.send(.selectionChange(group.key, values))
     }
-    inputs.send(.selectionChange(group.key, chosen.map(\.value)))
+  }
+}
+
+extension ResolvedCheckboxGroup {
+  /// The values to send for a tick on the option with `value`: every one selected then, in the options' order. `nil`
+  /// for a tick that does nothing: on a disabled option, or in a group that is disabled, read-only or reloading.
+  func values(toggling value: String) -> [String]? {
+    let options = options.map(\.option)
+    guard acceptsEdits, !busy, options.first(where: { $0.value == value })?.enabled == true
+    else { return nil }
+    return options.filter { $0.value == value ? !$0.selected : $0.selected }.map(\.value)
   }
 }

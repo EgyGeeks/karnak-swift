@@ -20,7 +20,6 @@ struct OverlayPresentation: View {
         ContainedStackView(overlay: presented, fillsSpace: false)
           .overlayContainer(presented, environment: environment(width:))
           .shownAboveItsScreen()
-          .presentationDragIndicator(.visible)
           .sheetSurface(presented.surface)
       }
       .fullScreenCover(item: overlay(.modal)) { presented in
@@ -79,6 +78,8 @@ struct ContainedStackView: View {
       stack
     } else {
       stack.presentationDetents([heights.detent(top: overlay.entries.last)])
+        .presentationDragIndicator(overlay.isHeldOpen ? .hidden : .visible)
+        .interactiveDismissDisabled(overlay.isHeldOpen)
     }
   }
 
@@ -90,8 +91,11 @@ struct ContainedStackView: View {
     ) {
       Group {
         if let root = overlay.entries.first {
-          ContainedEntryView(entry: root, fillsSpace: fillsSpace, onHeight: report(root.id))
-            .toolbar(showsRootBar ? .automatic : .hidden, for: .navigationBar)
+          ContainedEntryView(
+            entry: root, fillsSpace: fillsSpace, onHeight: report(root.id),
+            isColumnRoot: showsRootBar
+          )
+          .toolbar(showsRootBar ? .automatic : .hidden, for: .navigationBar)
         }
       }
       .navigationDestination(for: String.self) { id in
@@ -115,19 +119,26 @@ struct ContainedEntryView: View {
   /// Whether the entry is pushed on its stack, so its navigation bar holds a back button a screen that draws its own
   /// top bar hides (`screen.chrome.topBar`).
   var pushed = false
+  /// Whether the entry is the first one of a split view's detail column (``OverlayScreenView/isColumnRoot``).
+  var isColumnRoot = false
+  /// The space the screen adds for a number pad's bar, held here so the sheet's height leaves it out.
+  @State private var keypadRoom = KeypadRoom()
 
   var body: some View {
     if fillsSpace || entry.route != nil {
       content
     } else {
       // As tall as the screen needs up to the sheet's cap: weighted children take the height left.
-      content.measuredForSheet(onHeight)
+      content
+        .environment(\.karnakSheetKeypadRoom, keypadRoom)
+        .measuredForSheet(leavingOut: keypadRoom.height, onHeight)
     }
   }
 
   @ViewBuilder private var content: some View {
     if let model = entry.model {
-      OverlayScreenView(model: model, fillsSpace: fillsSpace, pushed: pushed)
+      OverlayScreenView(
+        model: model, fillsSpace: fillsSpace, pushed: pushed, isColumnRoot: isColumnRoot)
     } else if let route = entry.route {
       KarnakRouteEntryView(route: route)
     }
@@ -141,16 +152,20 @@ struct OverlayScreenView: View {
   /// Whether the entry is pushed on its stack: a screen that draws its own top bar, or says nothing under the host's
   /// `karnakDestinations(navigationBar: .hidden)`, then hides the entry's bar.
   var pushed = false
+  /// Whether the entry is the first one of a split view's detail column. Collapsed, the split view pushes it on the
+  /// stack of its list, so it has a back button there too.
+  var isColumnRoot = false
   @Environment(\.karnakScreenStates) private var screenStates
   @Environment(\.karnakOverlayNavigationBar) private var navigationBar
 
   var body: some View {
     // One view in every phase, so it knows whether it is hidden.
-    ZStack { phaseView }.standsStillWhileHidden()
+    ZStack { phaseView }.stepBackOnEscape(of: model).standsStillWhileHidden()
       .presentingEffects(model.effects)
       .background {
         Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
           .screenNavigationBar(hidden: pushed && model.hidesNavigationBar(host: navigationBar))
+          .stepBacks(of: pushed || isColumnRoot ? model : nil)
       }
   }
 
@@ -169,7 +184,7 @@ struct OverlayScreenView: View {
       }
     case .failed(let error):
       views.error(
-        of: model.screenId, error, retry: { model.retry() },
+        of: model.screenId, error, retry: { model.retry() }, goBack: model.wayBack,
         callSite: nil as ((KarnakScreenError, () -> Void) -> EmptyView)?
       ).compactStateFrame(if: !fillsSpace)
     case .locked(let reason):
@@ -186,6 +201,7 @@ struct OverlayScreenView: View {
       onNear: { model.near($0) },
       onEvent: { model.event($0, payload: $1, byUser: $2, generation: $3) },
       onInput: { model.input($0) }, onFloatingDismiss: { model.floatingDismissed($0, $1) },
-      focus: model.effects.focus, measuresViewport: true, fillsSpace: fillsSpace)
+      focus: model.effects.focus, steps: model.effects.steps, measuresViewport: true,
+      fillsSpace: fillsSpace)
   }
 }

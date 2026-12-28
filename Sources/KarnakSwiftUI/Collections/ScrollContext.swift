@@ -14,6 +14,9 @@ protocol ScrollContext: AnyObject {
   /// Moves the content by `delta` points along the scroll axis, without animation, on the next
   /// turn of the run loop.
   func shift(by delta: CGFloat)
+  /// Scrolls back to the top of what this context stands in, at once, when that is scrolled past. A finger on the
+  /// scroll view lets go of it.
+  func moveToTop()
 }
 
 /// Finds the scroll view around the screen and reports it to `onChange`, as ``ViewportProbe``
@@ -68,6 +71,18 @@ final class ScrollProbeView: UIView, ScrollContext {
   }
 
   var visibleRect: CGRect { visibleRectInWindow() }
+
+  func moveToTop() {
+    guard let scroll = scrollView else { return }
+    let top = convert(bounds, to: scroll).minY - scroll.adjustedContentInset.top
+    guard scroll.contentOffset.y > top + 0.5 else { return }
+    let pan = scroll.panGestureRecognizer
+    if scroll.isTracking, pan.isEnabled {
+      pan.isEnabled = false
+      pan.isEnabled = true
+    }
+    scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: top), animated: false)
+  }
 
   func shift(by delta: CGFloat) {
     // The move comes from a layout callback of SwiftUI: changing the offset in it changes

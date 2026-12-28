@@ -36,6 +36,10 @@ extension ResolvedFloating {
     behavior.tapOutside && !isModal && !(anchored != nil && holdsAction)
   }
 
+  /// Whether Back ends it (`docs/renderer-contract.md`, Floating views): a modal, center or anchored view. One the
+  /// screen shows by a condition ends for no gesture, so Back would never get past it.
+  var endsOnBack: Bool { !screenLifetime && (isModal || edge == nil) }
+
   /// The reason a dismissal gesture ends it with: a swipe when it takes one, else a tap outside.
   var dismissGestureReason: FloatingDismissReason { behavior.swipe ? .swipe : .tapoutside }
 }

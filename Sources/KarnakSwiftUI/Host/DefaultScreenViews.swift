@@ -23,8 +23,14 @@ public struct KarnakLoadingView: View {
 /// "Retry" there, or pass your own `error` view (`docs/integration.md`, Loading and error views).
 /// Showing the view reads ``KarnakSwiftClient/resources``, which starts the strings' first load
 /// when nothing has.
+///
+/// ``KarnakScreen`` draws it for a screen the server doesn't have too, with "This page is no longer available"
+/// (`common.not_found_title`) as the message and, when there is a screen to go back to, "Go back"
+/// (`common.go_back`) as the button.
 public struct KarnakErrorView: View {
   private let retry: (() -> Void)?
+  private var gone = false
+  private var goBack: (() -> Void)?
   @Environment(\.karnakResources) private var resources
 
   /// Creates the error view; `retry` loads the screen again.
@@ -37,11 +43,26 @@ public struct KarnakErrorView: View {
     retry = nil
   }
 
-  /// The message above a retry button, centered.
+  /// The view of a screen that doesn't exist: its button calls `goBack`, or `retry` when there is nothing to go
+  /// back to.
+  init(goneWith goBack: (() -> Void)?, retry: @escaping () -> Void) {
+    self.retry = retry
+    self.goBack = goBack
+    gone = true
+  }
+
+  /// The message above its button, centered.
   public var body: some View {
     VStack(spacing: 12) {
-      resources.text("common.error_title", fallback: "Something went wrong")
-      if let retry {
+      if gone {
+        resources.text("common.not_found_title", fallback: "This page is no longer available")
+          .multilineTextAlignment(.center)
+      } else {
+        resources.text("common.error_title", fallback: "Something went wrong")
+      }
+      if let goBack {
+        Button(action: goBack) { resources.text("common.go_back", fallback: "Go back") }
+      } else if let retry {
         Button(action: retry) { resources.text("common.retry", fallback: "Retry") }
       }
     }

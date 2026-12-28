@@ -19,6 +19,7 @@ struct ScrollingList: View {
   @State private var choices = TabChoices()
   @State private var flowing = FlowingFrames()
   @State private var anchorPlaces = ListAnchorPlaces()
+  @State private var reach = ListReach()
   @Environment(\.karnakScrollAnchors) private var scrollAnchors
   @Environment(\.karnakActions) private var actions
   @Environment(\.karnakComponents) private var components
@@ -29,6 +30,16 @@ struct ScrollingList: View {
     reporter.send = { [actions] payload, byUser in
       if let handle { actions.event(handle, payload: payload, byUser: byUser) }
     }
+  }
+
+  /// Tells the reach which rows the list has now; it asks for them only to show a node.
+  private func configure(_ reach: ListReach, sections: [ListSection]?) {
+    reach.entries = { [list, components] in
+      sections?.flatMap(\.entries)
+        ?? list.children.compactMap { components.drawnNode($0).map(ListEntry.row) }
+    }
+    reach.anchors = anchoring.anchors
+    reach.isGestureActive = { [anchoring] in anchoring.anchors.scroll?.isGestureActive ?? false }
   }
 
   /// A list that hugs its height (`wrap` with a `maxHeight`) is as tall as its rows up to the maximum.
@@ -44,6 +55,7 @@ struct ScrollingList: View {
     let scrollHandle = list.events[scrollChangeEvent]
     let reportsScroll = scrollHandle != nil
     configure(scrollReporter, handle: scrollHandle)
+    configure(reach, sections: sections)
     anchorPlaces.anchors = scrollAnchors
     let followed = list.children.contains { $0.layout.scrollAnchor != nil }
     return ScrollView {
@@ -84,6 +96,7 @@ struct ScrollingList: View {
     // The room a floating view reserves at the end of the screen's list, for the first list only (ADR 0038, D19).
     .floatingReserved()
     .frame(maxHeight: hugsContent ? contentHeight : .infinity)
+    .modifier(ReachableRows(list: reach))
     .environment(\.karnakViewport, measures ? viewport : nil)
     .environment(\.karnakRowAnchors, anchoring.anchors)
   }

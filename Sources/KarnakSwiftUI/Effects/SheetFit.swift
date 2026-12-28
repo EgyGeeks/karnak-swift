@@ -2,18 +2,23 @@ import SwiftUI
 
 extension View {
   /// Lays this view out inside the sheet's bound, whatever its ideal height is, and reports that
-  /// ideal height: the view, plus the insets around it the sheet covers (a navigation bar above, the
-  /// home indicator below). The keyboard is not one of them: it covers the sheet, and a height that
-  /// followed it would grow with the keyboard and shrink with it, so the probe leaves it out. The
-  /// content itself still avoids the keyboard.
-  func measuredForSheet(_ report: @escaping (CGFloat) -> Void) -> some View {
-    SheetFitLayout {
+  /// ideal height: the view, plus a navigation bar above it.
+  ///
+  /// The inset under the view is never part of it. A detent's height lies within the sheet's safe
+  /// area and UIKit adds the bottom inset itself (`UISheetPresentationController.Detent.custom`), and
+  /// that inset follows the keyboard and where the sheet stands: a height that counted it moved the
+  /// sheet, which moved the inset, without end (#4246). The content itself still avoids the keyboard.
+  /// `keypadRoom`, the space the view adds at its end for a number pad's bar (``KeypadRoom``), is left
+  /// out too: it is not the content's own.
+  func measuredForSheet(
+    leavingOut keypadRoom: CGFloat = 0, _ report: @escaping (CGFloat) -> Void
+  ) -> some View {
+    SheetFitLayout(keypadRoom: keypadRoom) {
       self
       // Takes the ideal height, whatever the sheet offers, so it is measured from there.
       Color.clear
-        .ignoresSafeArea(.keyboard)
         .onGeometryChange(for: CGFloat.self) {
-          $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom
+          $0.size.height + $0.safeAreaInsets.top
         } action: {
           report($0)
         }
@@ -25,6 +30,9 @@ extension View {
 /// A content view and a probe: the content is as tall as it needs, up to the height offered, and
 /// the probe is as tall as the content needs, offered or not.
 private struct SheetFitLayout: Layout {
+  /// The part of the content's ideal height that is not the content's own.
+  let keypadRoom: CGFloat
+
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     let ideal = idealSize(of: subviews[0], width: proposal.width)
     return CGSize(
@@ -44,6 +52,7 @@ private struct SheetFitLayout: Layout {
   }
 
   private func idealSize(of content: LayoutSubview, width: CGFloat?) -> CGSize {
-    content.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    let size = content.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    return CGSize(width: size.width, height: max(0, size.height - keypadRoom))
   }
 }

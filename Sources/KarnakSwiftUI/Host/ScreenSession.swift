@@ -35,6 +35,13 @@ protocol ScreenSession: AnyObject {
   /// The sign-in placeholder's button of a locked screen was pressed: asks the app to sign in again
   /// (`ScreenController.askSignIn`).
   func askSignIn()
+  /// Whether ``goBack()`` leads somewhere (`ScreenController.canGoBack`).
+  var canGoBack: Bool { get }
+  /// The person asked to leave the screen: runs a plain `back` of it (`ScreenController.goBack`).
+  func goBack()
+  /// The person used the platform's Back while it is the form's (`ScreenSteps.stepBack`): opens the step before the open
+  /// one, or ends the move that waits.
+  func stepBack()
   /// Resolves the current content again for `environment`.
   func setEnvironment(_ environment: ScreenEnvironment)
   /// Reports that the node or link run with `handle` was activated.
@@ -60,6 +67,8 @@ protocol ScreenSession: AnyObject {
   func focusChange(_ key: NodeKey, _ focused: Bool)
   /// The keyboard's action key was pressed on the text field `key`.
   func imeAction(_ key: NodeKey)
+  /// The person opened the sheet of the select `key`; a source that waits for it is asked now.
+  func pickerOpen(_ key: NodeKey)
   /// Sets the hooks that answer the screen's host actions.
   func setHostActions(_ actions: HostActions)
   /// Calls `listener` with each of the instance's effects, on the main thread, until the
@@ -99,11 +108,17 @@ extension ScreenSession {
   func customValueChange(_ key: NodeKey, _ value: KarnakValue) {}
   func focusChange(_ key: NodeKey, _ focused: Bool) {}
   func imeAction(_ key: NodeKey) {}
+  func pickerOpen(_ key: NodeKey) {}
   func saveState() -> String? { nil }
   func restoreState(_ saved: String) {}
   func floatingDismissed(_ key: String, _ reason: FloatingDismissReason) {}
   // Instances that never lock (fakes, previews) ask nothing.
   func askSignIn() {}
+  // Instances outside a stack (fakes, previews) have no way back.
+  var canGoBack: Bool { false }
+  func goBack() {}
+  // Instances without steps (fakes, previews) have no step before.
+  func stepBack() {}
   // Instances without data boundaries (fakes, previews) start no sources.
   func near(_ handle: ActionHandle) {}
 
@@ -117,6 +132,7 @@ extension ScreenSession {
     case .customValue(let key, let value): customValueChange(key, value)
     case .focusChange(let key, let focused): focusChange(key, focused)
     case .imeAction(let key): imeAction(key)
+    case .pickerOpen(let key): pickerOpen(key)
     }
   }
 }
@@ -250,6 +266,16 @@ final class ControllerSession: ScreenSession {
     controller.askSignIn()
   }
 
+  var canGoBack: Bool { controller.canGoBack }
+
+  func goBack() {
+    controller.goBack()
+  }
+
+  func stepBack() {
+    controller.stepBack(to: nil)
+  }
+
   func setEnvironment(_ environment: ScreenEnvironment) {
     controller.setEnvironment(environment: environment)
   }
@@ -305,6 +331,10 @@ final class ControllerSession: ScreenSession {
 
   func imeAction(_ key: NodeKey) {
     controller.imeAction(key: key)
+  }
+
+  func pickerOpen(_ key: NodeKey) {
+    controller.pickerOpen(key: key)
   }
 
   func observeEffects(_ listener: @escaping (EffectRequest) -> Void) -> () -> Void {

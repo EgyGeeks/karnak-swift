@@ -130,7 +130,8 @@ private struct ChoiceAnnouncement: ViewModifier {
   }
 }
 
-/// Where a choice's announcements go unless a test replaced it: VoiceOver, politely. A low priority queues the
+/// Where an input's announcements go unless a test replaced it (a choice's, and why a number field did not take an
+/// edit): VoiceOver, politely. A low priority queues the
 /// announcement after the speech in progress (the option just picked) instead of cutting it off, as the default
 /// priority would.
 @MainActor

@@ -7,9 +7,10 @@ import SwiftUI
 /// option is shown and can't be picked; picking an option sends its value. The select is `focused`, and reports
 /// focus, while its menu is open (``SelectMenu``) or it has keyboard focus; opening the menu takes focus from a text
 /// field, so its keyboard goes away and the field reports the blur. With `presentation: "sheet"` the box opens
-/// ``SelectSheet`` instead, and focus returns to the box when the sheet closes. While its options reload (`busy`) they
-/// show as not pickable and a pick sends nothing; with nothing to offer the box shows the notice in place of the
-/// placeholder, and an options error shows under the box with a retry (``ChoiceStatus``).
+/// ``SelectSheet`` instead and tells the engine each time, which may ask for the options only then; focus returns to
+/// the box when the sheet closes. While its options reload (`busy`) they show as not pickable and a pick sends nothing;
+/// with nothing to offer the box shows the notice in place of the placeholder, and an options error shows under the box
+/// with a retry (``ChoiceStatus``).
 struct SelectView: View {
   let select: ResolvedSelect
   let placement: ChildPlacement
@@ -42,8 +43,8 @@ struct SelectView: View {
       }
     }
     // Outside the opener, so the sheet's rows take neither its press tracking nor its disabled state.
-    .sheet(
-      isPresented: $sheetOpen, onDismiss: { focused = true },
+    .choiceSheet(
+      isPresented: $sheetOpen, full: select.sheetBody?.size == .full, onDismiss: { focused = true },
       content: {
         SelectSheet(select: select) { value in
           sheetOpen = false
@@ -65,6 +66,7 @@ struct SelectView: View {
       Button {
         focus.moved(to: select.key.value)
         sheetOpen = true
+        inputs.send(.pickerOpen(select.key))
       } label: {
         box(drawn, status)
       }
@@ -91,23 +93,11 @@ struct SelectView: View {
     }
   }
 
-  /// The field box: the choice, else the notice when the options have nothing to offer, else the placeholder (or
-  /// nothing, at the box's height), then the expand icon.
+  /// The field box: the choice, else the notice when the options have nothing to offer, else the placeholder.
   private func box(_ drawn: ResolvedSelect, _ status: ChoiceStatus) -> some View {
-    HStack(spacing: 0) {
-      Group {
-        if let shown = drawn.display ?? status.notice ?? drawn.placeholder {
-          InputTextView(shown)
-        } else {
-          // An empty `Group` is no view, so the frame below would not span a `fill` box with nothing in it.
-          Color.clear.frame(width: 0, height: 0)
-        }
-      }
-      .frame(maxWidth: placement.spans(drawn) ? .infinity : nil, alignment: .leading)
-      VectorIconView(drawn.expandIcon)
-    }
-    .partBox(drawn.control)
-    .underline(drawn.indicator, in: drawn.control)
+    ChoiceFieldBox(
+      shown: drawn.display ?? status.notice ?? drawn.placeholder, expandIcon: drawn.expandIcon,
+      box: drawn.control, indicator: drawn.indicator, spans: placement.spans(drawn))
   }
 
   /// The selection the picker shows, from the tree. Picking closes the menu and sends the value (``send(_:)``),

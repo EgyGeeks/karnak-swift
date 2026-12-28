@@ -16,12 +16,18 @@ struct ChildPlacement: Equatable {
   /// whatever its own sizes and bounds say (`docs/renderer-contract.md`, The root fills the
   /// screen).
   var fillsHost = false
+  /// Whether the node is the container a screen or a section starts with: what it draws behind its content goes on
+  /// behind the bar of a number pad (``KeypadRoom``), as the content alone moves up.
+  var reachesScreenEnd = false
 
-  /// A node its parent doesn't size: a stack's child, a fallback, a section's root.
+  /// A node its parent doesn't size: a stack's child, a fallback, a root that is no container.
   static let standalone = ChildPlacement()
 
   /// The root of a screen: it takes the whole space the host proposes.
-  static let root = ChildPlacement(fillsHost: true)
+  static let root = ChildPlacement(fillsHost: true, reachesScreenEnd: true)
+
+  /// The container a section starts with: as large as its own size and content say.
+  static let sectionRoot = ChildPlacement(reachesScreenEnd: true)
 
   /// A child of a row (`axis` horizontal) or a column or form (`axis` vertical) that `stretches`
   /// children on its cross axis. A weighted child takes its allocation on the main axis, a flexed

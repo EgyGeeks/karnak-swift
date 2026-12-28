@@ -23,6 +23,8 @@ final class EffectModel: ObservableObject {
   @Published private(set) var detail: OverlayModel?
   /// Where the screen's inputs hear the engine's focus requests, once the tree they were computed against is shown.
   let focus = InputFocus()
+  /// Where the screen hears that a move opened another step of its form, once that step's tree is shown.
+  let steps = StepStart()
 
   private var pending: [EffectRequest] = []
   private var generation: Int64 = -1
@@ -98,7 +100,7 @@ final class EffectModel: ObservableObject {
   func setGeneration(_ generation: Int64) {
     guard generation > self.generation else { return }
     self.generation = generation
-    focus.expire()
+    focus.treeShown()
     promote()
   }
 
@@ -113,6 +115,7 @@ final class EffectModel: ObservableObject {
     closeDetail()
     pending = []
     focus.expire()
+    steps.reset()
     answeredDialogs = []
     blockedUntilClear = []
     // The next instance counts its own generations from the start.
@@ -203,7 +206,21 @@ final class EffectModel: ObservableObject {
       present(request)
     }
     while let request = take(\.asDetail) { presentDetail(request) }
-    while let request = take(\.asFocus) { focus.request(request.key) }
+    while let request = take(\.asStep) {
+      focus.leave()
+      steps.open(request)
+    }
+    // After the step: an input the engine names, such as an invalid one, takes the focus from it. A focus request and
+    // a hidden keyboard go in the order they were sent, so the later one says whether the keyboard is open.
+    while let move = take(\.asInputMove) {
+      switch move {
+      case .focus(let request):
+        steps.yieldFocus()
+        focus.request(request.key)
+      case .hideKeyboard:
+        focus.hideKeyboard()
+      }
+    }
   }
 
   /// The oldest waiting effect of one kind whose tree is on screen.
@@ -287,6 +304,8 @@ extension EffectRequest {
     case .dialog(let request): request.id
     case .overlay(let request): request.id
     case .focus(let request): request.id
+    case .hideKeyboard(let request): request.id
+    case .step(let request): request.id
     case .dismiss(let id): id
     }
   }
@@ -297,6 +316,8 @@ extension EffectRequest {
     case .dialog(let request): request.generation
     case .overlay(let request): request.generation
     case .focus(let request): request.generation
+    case .hideKeyboard(let request): request.generation
+    case .step(let request): request.generation
     case .dismiss: -1
     }
   }
@@ -319,7 +340,21 @@ extension EffectRequest {
     if case .overlay(let request) = self, request.presentation == .detail { request } else { nil }
   }
 
-  var asFocus: FocusRequestValue? {
-    if case .focus(let request) = self { request } else { nil }
+  /// What an effect does to the inputs' focus: gives it to one, or takes it from the text input that has it.
+  enum InputMove {
+    case focus(FocusRequestValue)
+    case hideKeyboard
+  }
+
+  var asInputMove: InputMove? {
+    switch self {
+    case .focus(let request): .focus(request)
+    case .hideKeyboard: .hideKeyboard
+    default: nil
+    }
+  }
+
+  var asStep: StepOpenedValue? {
+    if case .step(let request) = self { request } else { nil }
   }
 }

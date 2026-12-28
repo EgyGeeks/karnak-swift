@@ -27,6 +27,8 @@ struct ScreenPresenter<Loading: View, Failure: View>: View {
   var onFinish: ((_ outcome: String, _ result: [String: Any]) -> Void)?
   /// Who hears, once per screen opened, that it shows what it is going to show (`KarnakScreen.onContentReady`).
   var onContentReady: (@MainActor () -> Void)?
+  /// Who hears what a back button of the app's own does while Back is the form's (`KarnakScreen.onStepBack`).
+  var onStepBack: (@MainActor ((@MainActor () -> Void)?) -> Void)?
   /// The call's own loading and error views, which win over the registered ones; `nil` when it gave none.
   let loading: (() -> Loading)?
   let failure: ((KarnakScreenError, _ retry: @escaping () -> Void) -> Failure)?
@@ -54,6 +56,7 @@ struct ScreenPresenter<Loading: View, Failure: View>: View {
     entry: ScreenEntry? = nil,
     onFinish: ((_ outcome: String, _ result: [String: Any]) -> Void)? = nil,
     onContentReady: (@MainActor () -> Void)? = nil,
+    onStepBack: (@MainActor ((@MainActor () -> Void)?) -> Void)? = nil,
     loading: (() -> Loading)?,
     failure: ((KarnakScreenError, _ retry: @escaping () -> Void) -> Failure)?,
     sdkViews: SdkScreenViews
@@ -65,6 +68,7 @@ struct ScreenPresenter<Loading: View, Failure: View>: View {
     self.entry = entry
     self.onFinish = onFinish
     self.onContentReady = onContentReady
+    self.onStepBack = onStepBack
     self.loading = loading
     self.failure = failure
     self.sdkViews = sdkViews
@@ -93,6 +97,12 @@ struct ScreenPresenter<Loading: View, Failure: View>: View {
       Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
         .screenNavigationBar(
           hidden: fillsSpace && inNavigationStack && model.hidesNavigationBar(host: navigationBar))
+      // While Back is the form's, the stack's back button and swipes are too. A section has no stack entry of its own.
+      Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+        .stepBacks(of: fillsSpace ? model : nil)
+        .onChange(of: model.steps?.takesBack ?? false, initial: true) {
+          onStepBack?(model.stepBack)
+        }
       // The lifecycle hangs on a view of its own: a phase that draws nothing, such as a
       // section's default loading view, is no view at all, and SwiftUI never runs its tasks.
       Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
@@ -183,7 +193,9 @@ struct ScreenPresenter<Loading: View, Failure: View>: View {
   private var phaseView: some View {
     ScreenPhaseView(
       model: model, screenId: screenId, fillsSpace: fillsSpace, loading: loading, failure: failure,
-      sdkViews: sdkViews)
+      sdkViews: sdkViews
+    )
+    .stepBackOnEscape(of: model)
   }
 
   /// The environment for a container `width` points wide on this device.

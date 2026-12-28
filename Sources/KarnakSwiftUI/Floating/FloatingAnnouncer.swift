@@ -1,8 +1,8 @@
 import Foundation
 import SwiftUI
 
-/// Tells VoiceOver a floating view appeared (ADR 0038, D10): the engine resolved the spoken text, so this only posts
-/// it, with the priority the declaration asked for.
+/// Tells VoiceOver a floating view appeared (ADR 0038, D10) or a form failed (``ScreenAlert``): the engine resolved the
+/// spoken text, so this only posts it, with the priority asked for.
 @MainActor
 enum FloatingAnnouncer {
   /// Where announcements go unless a test replaced it: VoiceOver.

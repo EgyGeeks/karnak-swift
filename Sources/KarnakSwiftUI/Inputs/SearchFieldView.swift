@@ -52,7 +52,13 @@ private struct InlineSearchField: View {
     .onHover { hovered = $0 }
     .syncsSearchQuery(search, text: $text, query: query, inputs: inputs)
     .reportsFocus(search.key, focused, to: inputs)
-    .takesFocusRequests(search.key.value, focus: focus, focused: $focused)
+    .takesFocusRequests(
+      search.key.value, focus: focus, focused: $focused, opensKeyboard: true
+    )
+    .hidesKeyboard(focus: focus, focused: $focused)
+    .hidesKeyboardOnOutsideTouch(
+      search.hidesKeyboardOnOutsideTouch, focus: focus, focused: $focused
+    )
     .onAppear {
       guard search.autofocus, search.enabled, !autofocused else { return }
       autofocused = true

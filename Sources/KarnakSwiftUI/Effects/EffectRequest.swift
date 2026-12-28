@@ -48,6 +48,9 @@ struct OverlayRequest {
   /// The background of a `sheet`, the theme's surface as the engine's ARGB (`EffectStyle.surface`), under the home
   /// indicator too; nil keeps the system's sheet background.
   var surface: Int32?
+  /// Whether neither a swipe down nor a tap outside closes a `sheet` (an empty `open_screen.dismissOn`). SwiftUI has
+  /// one switch for the two, so a list with one of them leaves both on.
+  var staysOpen = false
 }
 
 /// The engine asked to move focus to the input `key` (`FocusRequest`).
@@ -58,6 +61,22 @@ struct FocusRequestValue {
   let key: String
 }
 
+/// The engine asked to close the on-screen keyboard (`HideKeyboard`, the action `hide_keyboard`).
+struct HideKeyboardValue {
+  let id: String
+  let generation: Int64
+}
+
+/// A move opened another step of a form (`StepOpened`): the screen shows from its top and focus goes to the step.
+struct StepOpenedValue {
+  let id: String
+  let generation: Int64
+  /// The step's title; nil for none.
+  let title: String?
+  /// The key of the step's first heading a screen reader can reach; nil for none.
+  let heading: String?
+}
+
 /// What the engine's effects stream delivers, as the views use it, so tests drive the views
 /// with plain values (the engine builds its own effects, and Swift can't).
 enum EffectRequest {
@@ -65,6 +84,8 @@ enum EffectRequest {
   case dialog(DialogRequest)
   case overlay(OverlayRequest)
   case focus(FocusRequestValue)
+  case hideKeyboard(HideKeyboardValue)
+  case step(StepOpenedValue)
   /// Close the effect with this id if it is still shown.
   case dismiss(id: String)
 }
@@ -92,10 +113,17 @@ extension EffectRequest {
           id: overlay.id, generation: overlay.generation,
           presentation: KarnakPresentation(overlay.stack.presentation),
           stack: ControllerStack(overlay.stack, session: makeSession),
-          surface: overlay.style.surface.value))
+          surface: overlay.style.surface.value, staysOpen: overlay.stack.dismissOn.isEmpty))
     case let focus as FocusRequest:
       self = .focus(
         FocusRequestValue(id: focus.id, generation: focus.generation, key: focus.key.value))
+    case let hide as HideKeyboard:
+      self = .hideKeyboard(HideKeyboardValue(id: hide.id, generation: hide.generation))
+    case let step as StepOpened:
+      self = .step(
+        StepOpenedValue(
+          id: step.id, generation: step.generation, title: step.title, heading: step.heading?.value)
+      )
     case let dismiss as Dismiss:
       self = .dismiss(id: dismiss.id)
     default:

@@ -17,7 +17,9 @@ struct FloatingLayer: View {
 
   var body: some View {
     GeometryReader { proxy in
-      let bounds = CGRect(origin: .zero, size: proxy.size)
+      let area = FloatingVisibleArea.of(proxy)
+      let bounds = CGRect(origin: .zero, size: area.size)
+      let anchors = self.anchors.mapValues { proxy[$0].offsetBy(dx: -area.minX, dy: -area.minY) }
       ZStack(alignment: .topLeading) {
         FloatingEdgeLayout {
           ForEach(inLayout) { item in
@@ -31,18 +33,22 @@ struct FloatingLayer: View {
           if let anchored = item.view.anchored {
             FloatingAnchoredView(
               view: item.view, anchored: anchored,
-              anchor: anchors[anchored.anchor.value].map { proxy[$0] },
+              anchor: anchors[anchored.anchor.value],
               bounds: bounds, host: host
             )
             .floatingTransition(item.view)
           }
         }
         ForEach(modalItems) { item in
-          FloatingModalView(item: item, anchors: anchors, proxy: proxy, host: host)
+          FloatingModalView(item: item, anchors: anchors, bounds: bounds, host: host)
             .floatingTransition(item.view)
         }
       }
-      .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+      .frame(width: area.width, height: area.height, alignment: .topLeading)
+      // With no part of the screen in sight the views wait: drawn nowhere, their timers running on.
+      .opacity(area.isEmpty ? 0 : 1)
+      .allowsHitTesting(!area.isEmpty)
+      .offset(x: area.minX, y: area.minY)
     }
     .animation(reduceMotion ? nil : Self.moveAnimation, value: items.map(\.id))
     .ignoresSafeArea(.keyboard, edges: avoidsKeyboard ? [] : .bottom)
@@ -90,8 +96,10 @@ private struct ReservedHeight: ViewModifier {
 /// and hides what lies beneath from the screen reader, and ends on a tap outside when it asked.
 struct FloatingModalView: View {
   let item: FloatingItem
-  let anchors: [String: Anchor<CGRect>]
-  let proxy: GeometryProxy
+  /// The anchors' bounds in the layer's coordinates.
+  let anchors: [String: CGRect]
+  /// The part of the screen in sight, in the layer's coordinates.
+  let bounds: CGRect
   let host: FloatingHost
 
   @AccessibilityFocusState private var focused: Bool
@@ -107,8 +115,8 @@ struct FloatingModalView: View {
       }
       if let anchored = view.anchored {
         FloatingAnchoredView(
-          view: view, anchored: anchored, anchor: anchors[anchored.anchor.value].map { proxy[$0] },
-          bounds: CGRect(origin: .zero, size: proxy.size), host: host)
+          view: view, anchored: anchored, anchor: anchors[anchored.anchor.value], bounds: bounds,
+          host: host)
       } else {
         FloatingEntryView(view: view, host: host).accessibilityFocused($focused)
       }

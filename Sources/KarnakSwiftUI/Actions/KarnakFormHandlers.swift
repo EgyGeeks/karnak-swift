@@ -18,8 +18,9 @@ public struct KarnakFormSubmission: @unchecked Sendable {
   public let idempotencyKey: String
 }
 
-/// One action of a submit response: at most 5, the immediate ones (``toast(_:)``, ``track(_:properties:)``) first and at
-/// most one final action last (`docs/protocol.md`, Submission). The engine drops and reports an action that breaks it.
+/// One action of a submit response: at most 5, the immediate ones (``toast(_:)``, ``track(_:properties:)``,
+/// ``setValue(_:_:form:mode:)``, ``resetValue(_:form:)``) first and at most one final action last (`docs/protocol.md`,
+/// Submission). The engine drops and reports an action that breaks it.
 public struct KarnakSubmitAction: @unchecked Sendable {
   let json: [String: Any]
 
@@ -34,6 +35,28 @@ public struct KarnakSubmitAction: @unchecked Sendable {
   /// An immediate action: sends `event` with `properties` to the app's analytics.
   public static func track(_ event: String, properties: [String: Any] = [:]) -> Self {
     Self(json: ["type": "track", "event": event, "properties": properties])
+  }
+
+  /// An immediate action: writes `value`, a JSON host value, into `to`, as content's `set_value` does: `form.<member>`,
+  /// `form` for the whole form, or `state.<name>` of the screen. Without `form` it writes the form this answers. `mode`
+  /// is `replace` (the default), `merge`, `append`, `retain`, `add` or `remove`. The engine drops and reports a write
+  /// that can not be made: a member the form lacks, a password, a value that does not fit. ``resetValue(_:form:)``
+  /// clears: a null value writes nothing.
+  public static func setValue(
+    _ to: String, _ value: Any, form: String? = nil, mode: String? = nil
+  ) -> Self {
+    var json: [String: Any] = ["type": "set_value", "to": to, "value": value]
+    if let form { json["form"] = form }
+    if let mode { json["mode"] = mode }
+    return Self(json: json)
+  }
+
+  /// An immediate action: clears `to`, as content's `reset_value` does: a member (`form.<member>`), the whole `form`, or
+  /// a `state.<name>`, which returns to its declared default. Without `form` it clears in the form this answers.
+  public static func resetValue(_ to: String, form: String? = nil) -> Self {
+    var json: [String: Any] = ["type": "reset_value", "to": to]
+    if let form { json["form"] = form }
+    return Self(json: json)
   }
 
   /// A final action: ends the screen with `outcome` and `result` for whoever opened it (a flow, a caller).

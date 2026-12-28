@@ -35,6 +35,7 @@ public struct KarnakScreen<Loading: View, Failure: View>: View {
   private let loading: (() -> Loading)?
   private let error: ((KarnakScreenError, _ retry: @escaping () -> Void) -> Failure)?
   private var contentReady: (@MainActor () -> Void)?
+  private var stepBack: (@MainActor ((@MainActor () -> Void)?) -> Void)?
 
   /// Shows screen `id` opened with `params`, drawing `loading` before the first content and
   /// `error` when there is nothing to show and loading failed. Calling `retry` loads again.
@@ -76,7 +77,8 @@ public struct KarnakScreen<Loading: View, Failure: View>: View {
   public var body: some View {
     ScreenPresenter(
       screenId: id, params: params, fillsSpace: true, entry: entry, onFinish: onFinish,
-      onContentReady: contentReady, loading: loading, failure: error, sdkViews: .screen)
+      onContentReady: contentReady, onStepBack: stepBack, loading: loading, failure: error,
+      sdkViews: .screen)
   }
 
   /// Calls `action` once per screen opened, when it first shows what it is going to show (`docs/integration.md`,
@@ -90,6 +92,23 @@ public struct KarnakScreen<Loading: View, Failure: View>: View {
   public func onContentReady(_ action: @escaping @MainActor () -> Void) -> Self {
     var screen = self
     screen.contentReady = action
+    return screen
+  }
+
+  /// Tells `action` what a back button of your own does while Back belongs to the steps of the screen's form
+  /// (`docs/integration.md`, Screens that draw their own top bar): it opens the step before the open one, and the screen
+  /// stays; while the screen's own detail pane is open, it closes the pane's top entry first. `nil` while Back leaves the
+  /// screen, as on the first step and on a screen without steps. The system's back button and swipe need nothing from you.
+  ///
+  /// ```swift
+  /// KarnakScreen("checkout").onStepBack { stepBack = $0 }
+  /// Button("Back") { if let stepBack { stepBack() } else { dismiss() } }
+  /// ```
+  public func onStepBack(
+    _ action: @escaping @MainActor (_ stepBack: (@MainActor () -> Void)?) -> Void
+  ) -> Self {
+    var screen = self
+    screen.stepBack = action
     return screen
   }
 }

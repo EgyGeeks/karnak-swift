@@ -45,6 +45,9 @@ public struct KarnakHttpConnection: Sendable {
   /// `https://host[:port][/base/path]`. The host comes only from here; `http` is for
   /// ``isInternal`` connections only.
   public var baseUrl: String
+  /// Where the connection goes while a branch is tried, by the data asked for. ``baseUrl`` is never used then:
+  /// with no address for the data, the connection's sources are skipped and its posts refused. Default: none.
+  public var dataBaseUrls: [KarnakPreviewData: String] = [:]
   /// The full paths, base path included, a request may start with, on a segment boundary. With
   /// none, nothing is allowed.
   public var allowedPrefixes: [String]
