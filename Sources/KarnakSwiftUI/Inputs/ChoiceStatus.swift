@@ -12,32 +12,48 @@ struct ChoiceStatus {
   var optionsError: OptionsError?
   /// What to post politely once its sequence moves.
   var announcement: Announcement?
+  /// Whether the input draws its options error; else the screen does, and only VoiceOver hears it from the input.
+  var drawsStatus = true
 
   init(_ input: ResolvedInput) {
     switch input {
     case let select as ResolvedSelect:
-      self.init(select.busy, select.notice, select.optionsError, select.announcement)
+      self.init(
+        select.busy, select.notice, select.optionsError, select.announcement, select.drawsStatus)
     case let group as ResolvedRadioGroup:
-      self.init(group.busy, group.notice, group.optionsError, group.announcement)
+      self.init(
+        group.busy, group.notice, group.optionsError, group.announcement, group.drawsStatus)
     case let group as ResolvedCheckboxGroup:
-      self.init(group.busy, group.notice, group.optionsError, group.announcement)
+      self.init(
+        group.busy, group.notice, group.optionsError, group.announcement, group.drawsStatus)
     case let group as ResolvedChipGroup:
-      self.init(group.busy, group.notice, group.optionsError, group.announcement)
+      self.init(
+        group.busy, group.notice, group.optionsError, group.announcement, group.drawsStatus)
     case let control as ResolvedSegmented:
-      self.init(control.busy, control.notice, control.optionsError, control.announcement)
+      self.init(
+        control.busy, control.notice, control.optionsError, control.announcement,
+        control.drawsStatus)
     default:
-      self.init(false, nil, nil, nil)
+      self.init(false, nil, nil, nil, true)
     }
   }
 
   private init(
-    _ busy: Bool, _ notice: InputText?, _ optionsError: OptionsError?, _ announcement: Announcement?
+    _ busy: Bool, _ notice: InputText?, _ optionsError: OptionsError?,
+    _ announcement: Announcement?,
+    _ drawsStatus: Bool
   ) {
     self.busy = busy
     self.notice = notice
     self.optionsError = optionsError
     self.announcement = announcement
+    self.drawsStatus = drawsStatus
   }
+
+  /// The options error to draw.
+  var shownError: OptionsError? { drawsStatus ? optionsError : nil }
+  /// The options error that only VoiceOver hears, from the input.
+  var unseenError: OptionsError? { drawsStatus ? nil : optionsError }
 }
 
 /// The opacity of options drawn while they reload (ADR 0062, D6): visibly not pickable, without the platform's
@@ -52,20 +68,71 @@ extension View {
       .accessibilityRespondsToUserInteraction(!busy)
   }
 
+  /// Lets VoiceOver read an options error that the group does not draw, over the view's last points.
+  func saysUnseen(_ error: OptionsError?) -> some View {
+    overlay(alignment: .bottomLeading) {
+      if let error { UnseenErrorView(error: error) }
+    }
+  }
+
   /// Posts the choice's polite announcement once per landing (``ChoiceAnnouncement``).
   func postsAnnouncement(_ announcement: Announcement?) -> some View {
     modifier(ChoiceAnnouncement(announcement: announcement))
   }
 }
 
-/// What a choice input shows under its options for its status: the notice when it has nothing to offer (spoken as
-/// its own text), then the options error with a retry. Nothing for a choice whose options are there.
-struct ChoiceStatusView: View {
+/// The box of a group's options: the options, then the notice when the group has nothing to offer (spoken as its own
+/// text), so the words stand on the box's background and not under an empty strip. Under the box, the options error
+/// with a retry; one the group does not draw is an element of 1 point over the box, which VoiceOver reads in the group.
+struct ChoiceBox<Options: View>: View {
   let status: ChoiceStatus
+  let box: PartBox
+  @ViewBuilder let options: () -> Options
 
   var body: some View {
-    if let notice = status.notice { ChoiceNoticeView(notice: notice) }
-    if let error = status.optionsError { OptionsErrorView(error: error) }
+    VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: 0) {
+        options()
+        if let notice = status.notice { ChoiceNoticeView(notice: notice) }
+      }
+      .busyOptions(status.busy)
+      .partBox(box)
+      .saysUnseen(status.unseenError)
+      if let error = status.shownError { OptionsErrorView(error: error) }
+    }
+  }
+}
+
+/// An options error that is not drawn, for VoiceOver: the message, with the retry as its action.
+private struct UnseenErrorView: View {
+  let error: OptionsError
+
+  var body: some View {
+    Color.clear
+      .frame(width: 1, height: 1)
+      .accessibilityElement()
+      .accessibilityLabel(error.message.words)
+      .accessibilityAddTraits(.isStaticText)
+      .modifier(RetryAction(error: error))
+  }
+}
+
+/// The retry of `error`, when there is one, as a VoiceOver action of the view.
+struct RetryAction: ViewModifier {
+  let error: OptionsError?
+  @Environment(\.karnakActions) private var actions
+  @Environment(\.karnakResources) private var resources
+
+  func body(content: Content) -> some View {
+    content.accessibilityActions {
+      if let error {
+        Button {
+          actions.click(error.retry)
+        } label: {
+          resources.text("common.retry", fallback: "Retry")
+        }
+      }
+    }
   }
 }
 

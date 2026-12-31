@@ -41,7 +41,7 @@ public struct KarnakPayloadError: Error, Equatable, Sendable, CustomStringConver
 /// }
 /// ```
 public struct KarnakPayload: @unchecked Sendable {
-  /// The payload as JSON host values: `String`, `NSNumber`, `NSNull`, arrays and dictionaries.
+  /// The payload as JSON host values: `String`, `Bool`, `NSNumber`, `NSNull`, arrays and dictionaries.
   public let values: [String: Any]
 
   /// The readers for fields a payload may leave out: they return `nil` for a missing or `null` field.

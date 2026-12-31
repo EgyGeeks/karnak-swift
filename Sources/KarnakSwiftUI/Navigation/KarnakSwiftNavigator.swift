@@ -64,6 +64,7 @@ final class ClosureReceiver: NSObject, KarnakFinishReceiver, @unchecked Sendable
 
   /// Delivers on the main thread, where the screens and the host's callbacks live.
   func onFinish(outcome: String, result: [String: Any]) {
+    let result = [String: Any](kotlin: result)
     if Thread.isMainThread {
       deliver(outcome, result)
     } else {

@@ -70,7 +70,7 @@ extension KarnakNavigation {
         return nil
       }
       self = .open(
-        entryId: open.entryId, target: target, params: open.params,
+        entryId: open.entryId, target: target, params: [String: Any](kotlin: open.params),
         presentation: KarnakPresentation(open.presentation))
     case let back as KarnakNavigationBack:
       self = .back(screen: back.to, root: back.root, before: back.before)

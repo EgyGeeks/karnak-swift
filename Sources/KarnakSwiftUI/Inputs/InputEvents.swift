@@ -20,8 +20,6 @@ enum InputEvent {
   case focusChange(NodeKey, Bool)
   /// The keyboard's action key was pressed on a `text_field`.
   case imeAction(NodeKey)
-  /// The person opened the sheet of a `select` or a `checkbox_group`; sent each time it opens.
-  case pickerOpen(NodeKey)
 }
 
 /// Where the inputs of the screen being drawn send their events: the root view's `onInput`. Inputs read it from the

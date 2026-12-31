@@ -5,10 +5,10 @@ import SwiftUI
 /// box, stacked from the top `spacing` apart (0 by default), in one accessibility container named by the input; the
 /// options among them, however deep, are ``ChoiceOptionView``s in the group's ``ChoiceScope`` (ADR 0068). Toggling an
 /// enabled option sends every value selected then, in the options' flat order, and takes focus from the other
-/// inputs; the option keyed `focusKey` takes the instance's focus requests. Focus moving between options sends nothing: the group reports focus entering and leaving it. While its
-/// options reload they are drawn dimmed and a toggle sends nothing; its notice or options error shows under them
-/// (``ChoiceStatus``). With `presentation: "sheet"` it is a closed field that opens the options in a sheet instead
-/// (``CheckboxSheetField``).
+/// inputs; the option keyed `focusKey` takes the instance's focus requests. Focus moving between options sends
+/// nothing: the group reports focus entering and leaving it. While its options reload they are drawn dimmed and a
+/// toggle sends nothing; its notice shows in their box and its options error under it (``ChoiceStatus``). It stands
+/// in the page too in a release published while a group could ask for a sheet (ADR 0080, D8).
 struct CheckboxGroupView: View {
   let group: ResolvedCheckboxGroup
   let placement: ChildPlacement
@@ -17,25 +17,14 @@ struct CheckboxGroupView: View {
   @Environment(\.karnakInputFocus) private var focus
 
   var body: some View {
-    if let sheet = group.sheet {
-      CheckboxSheetField(group: group, sheet: sheet, placement: placement)
-    } else {
-      inPage
-    }
-  }
-
-  @ViewBuilder private var inPage: some View {
     let drawn = restyled(group, for: focusedOption != nil ? [.focused] : [])
     let status = ChoiceStatus(drawn)
     InputFrame(input: drawn, placement: placement, label: drawn.label, support: drawn.error) {
-      VStack(alignment: .leading, spacing: 0) {
+      ChoiceBox(status: status, box: drawn.control) {
         choiceChildren(
           drawn.children, key: drawn.key.value, horizontal: false, spacing: drawn.spacing,
           scope: ChoiceScope(busy: status.busy, focused: $focusedOption, pick: toggle)
         )
-        .busyOptions(status.busy)
-        .partBox(drawn.control)
-        ChoiceStatusView(status: status)
       }
       .accessibilityElement(children: .contain)
       .inputAccessibility(drawn)

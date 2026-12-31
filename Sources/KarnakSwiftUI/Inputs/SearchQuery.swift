@@ -4,8 +4,8 @@ import SwiftUI
 /// A search's query on screen (ADR 0043, D3 and D5), shared by the system's search field (``ScreenSearchable``) and
 /// the field drawn in the node's place (``SearchFieldView``): the native text is kept in step with the engine's value
 /// as a `text_field`'s is (``TextSync``), and a submit asks the engine what it sends (`ResolvedSearch.payload`). There
-/// is no second state for the query: the engine's value is the truth, and its 300 ms debounce applies to the requests
-/// that read it.
+/// is no second state for the query: the engine's value is the truth, and the requests and the lists that read it follow
+/// once its `content.debounce` has passed (300 ms without one).
 @MainActor
 final class SearchQuery {
   private var sync: TextSync

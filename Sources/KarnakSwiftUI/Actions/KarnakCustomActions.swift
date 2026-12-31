@@ -171,7 +171,7 @@ private func bridge(
     nonisolated(unsafe) let values = values
     let run: @MainActor @Sendable () -> KarnakPayloadError? = {
       do {
-        try handler(KarnakPayload(values))
+        try handler(KarnakPayload([String: Any](kotlin: values)))
         return nil
       } catch let problem as KarnakPayloadError {
         return problem
@@ -205,7 +205,7 @@ private func bridgeReporting(
     nonisolated(unsafe) let done = done
     Task { @MainActor in
       do {
-        let outcome = try await handler(KarnakPayload(values))
+        let outcome = try await handler(KarnakPayload([String: Any](kotlin: values)))
         _ = done(CustomOutcome(name: outcome.name, fields: outcome.fields))
       } catch let problem as KarnakPayloadError {
         _ = done(

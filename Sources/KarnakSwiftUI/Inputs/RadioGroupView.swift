@@ -6,8 +6,8 @@ import SwiftUI
 /// options among them, however deep, are ``ChoiceOptionView``s in the group's ``ChoiceScope`` (ADR 0068). Picking an
 /// enabled option sends its value, and takes focus from the other inputs; the option keyed `focusKey` takes the
 /// instance's focus requests. Focus moving between options sends nothing: the group reports focus entering and
-/// leaving it. While its options reload they are drawn dimmed and a pick sends nothing; its notice or options error
-/// shows under them, in the same container (``ChoiceStatus``).
+/// leaving it. While its options reload they are drawn dimmed and a pick sends nothing; its notice shows in
+/// their box and its options error under it, in the same container (``ChoiceStatus``).
 struct RadioGroupView: View {
   let group: ResolvedRadioGroup
   let placement: ChildPlacement
@@ -19,15 +19,12 @@ struct RadioGroupView: View {
     let drawn = restyled(group, for: focusedOption != nil ? [.focused] : [])
     let status = ChoiceStatus(drawn)
     InputFrame(input: drawn, placement: placement, label: drawn.label, support: drawn.error) {
-      VStack(alignment: .leading, spacing: 0) {
+      ChoiceBox(status: status, box: drawn.control) {
         choiceChildren(
           drawn.children, key: drawn.key.value, horizontal: drawn.orientation == .horizontal,
           spacing: drawn.spacing,
           scope: ChoiceScope(busy: status.busy, focused: $focusedOption, pick: pick)
         )
-        .busyOptions(status.busy)
-        .partBox(drawn.control)
-        ChoiceStatusView(status: status)
       }
       .accessibilityElement(children: .contain)
       .inputAccessibility(drawn)

@@ -2,17 +2,18 @@ import KarnakCore
 import SwiftUI
 
 /// One row of a scrolling list that pins rows or lets tabs flow (`docs/renderer-contract.md`, Scroll effects), from the
-/// engine's items (`ResolvedList.lazyItems`): a child drawn whole, the strip of flowing tabs, or their shown panel.
+/// engine's items (`ResolvedList.lazyItems`): a child drawn whole, the strip of flowing tabs, or their shown panel. The
+/// panel is one row whichever tab it shows, so another tab takes no row away from the list.
 enum ListEntry: Identifiable {
   case row(ResolvedNode)
   case strip(ResolvedTabs)
-  case panel(ResolvedTabs, key: String)
+  case panel(ResolvedTabs)
 
   var id: String {
     switch self {
     case .row(let node): node.key.value
     case .strip(let tabs): tabs.key.value
-    case .panel(_, let key): key
+    case .panel(let tabs): tabs.key.value + "/panel"
     }
   }
 }
@@ -60,7 +61,7 @@ struct ListSection: Identifiable {
       tabs[strip.tabs.key.value] = strip.tabs
       return .strip(strip.tabs)
     case let panel as LazyItem.TabPanel:
-      return tabs[panel.tabs.value].map { .panel($0, key: item.key) }
+      return tabs[panel.tabs.value].map(ListEntry.panel)
     default:
       return nil
     }
@@ -92,7 +93,7 @@ final class FlowingFrames {
   func bringPanelUnderStrip(_ key: String, inset: CGFloat) {
     guard let strip = strips[key], let panelTop = panelTops[key] else { return }
     let stripBottom = max(strip.minY, inset) + strip.height
-    if panelTop < stripBottom { scroll?.shift(by: panelTop - stripBottom) }
+    if panelTop < stripBottom { scroll?.shift { panelTop - stripBottom } }
   }
 }
 
@@ -122,7 +123,9 @@ struct ListSectionsView: View {
   }
 
   private func rows(of section: ListSection) -> some View {
-    ForEach(section.rows) { entry($0) }
+    ForEach(section.rows) { row in
+      entry(row).modifier(RowAnchorModifier(key: row.id))
+    }
   }
 
   @ViewBuilder
@@ -130,16 +133,14 @@ struct ListSectionsView: View {
     switch entry {
     case .row(let node):
       ListRow(node: node)
-        .modifier(RowAnchorModifier(key: node.key.value))
         .scrollAnchor(node.layout.scrollAnchor)
     case .strip(let tabs):
       FlowingStrip(tabs: tabs, choices: choices) {
         if tabs.layout.pinned { frames.bringPanelUnderStrip(tabs.key.value, inset: inset) }
       }
       .scrollAnchor(tabs.layout.scrollAnchor)
-    case .panel(let tabs, let key):
+    case .panel(let tabs):
       FlowingPanel(tabs: tabs, choices: choices)
-        .modifier(RowAnchorModifier(key: key))
         .onGeometryChange(for: CGFloat.self) {
           $0.frame(in: .scrollView).minY
         } action: {
@@ -197,7 +198,8 @@ private struct FlowingStrip: View {
   }
 }
 
-/// The shown panel of flowing tabs as its own row, at its own height.
+/// The shown panel of flowing tabs as its own row, at its own height. Each panel keeps its own state: another tab draws
+/// a new view in the row.
 private struct FlowingPanel: View {
   let tabs: ResolvedTabs
   let choices: TabChoices
@@ -206,6 +208,7 @@ private struct FlowingPanel: View {
   var body: some View {
     if let node = tabs.drawnPanel(choices.shown(tabs), in: components) {
       ListRow(node: node)
+        .id(node.key.value)
         .background(tabs.layout.background.map(resolvedColor) ?? .clear)
     }
   }

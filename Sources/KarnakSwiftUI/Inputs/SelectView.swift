@@ -6,52 +6,39 @@ import SwiftUI
 /// of the options, so the platform draws the menu (the resolved `menu` and option rows aren't drawn). A disabled
 /// option is shown and can't be picked; picking an option sends its value. The select is `focused`, and reports
 /// focus, while its menu is open (``SelectMenu``) or it has keyboard focus; opening the menu takes focus from a text
-/// field, so its keyboard goes away and the field reports the blur. With `presentation: "sheet"` the box opens
-/// ``SelectSheet`` instead and tells the engine each time, which may ask for the options only then; focus returns to
-/// the box when the sheet closes. While its options reload (`busy`) they show as not pickable and a pick sends nothing;
-/// with nothing to offer the box shows the notice in place of the placeholder, and an options error shows under the box
-/// with a retry (``ChoiceStatus``).
+/// field, so its keyboard goes away and the field reports the blur. It is a menu too in a release published while a
+/// select could ask for a sheet (ADR 0080, D8). While its options reload (`busy`) they show as not pickable and a pick
+/// sends nothing; with nothing to offer the box shows the notice in place of the placeholder, and an options error shows
+/// under the box with a retry (``ChoiceStatus``).
 struct SelectView: View {
   let select: ResolvedSelect
   let placement: ChildPlacement
   @State private var pressed = false
   @State private var hovered = false
   @State private var menu = SelectMenu()
-  @State private var sheetOpen = false
   @FocusState private var focused: Bool
   @Environment(\.karnakInputs) private var inputs
   @Environment(\.karnakInputFocus) private var focus
 
   var body: some View {
-    let hasFocus = focused || menu.open || sheetOpen
+    let hasFocus = focused || menu.open
     let drawn = restyled(
       select, for: activeInteractions(pressed: pressed, hovered: hovered, focused: hasFocus))
     let status = ChoiceStatus(drawn)
     InputFrame(input: drawn, placement: placement, label: drawn.label, support: drawn.error) {
       VStack(alignment: .leading, spacing: 0) {
         opener(drawn, status)
-          .buttonStyle(PressTrackingStyle(pressed: $pressed))
-          .focused($focused)
-          .disabled(!drawn.enabled)
-          .inputAccessibility(drawn)
-          .accessibilityValue(drawn.display?.words ?? "")
+          .closedFieldControl(
+            drawn, value: drawn.display?.words, unseen: status.unseenError, pressed: $pressed,
+            focused: $focused
+          )
           // Reloading options dim the box as they dim a group's (D11); the box stays interactive, since it still opens
-          // the sheet or menu, whose options are the ones not pickable.
+          // the menu, whose options are the ones not pickable.
           .opacity(drawn.busy ? busyOptionsOpacity : 1)
         // The notice is in the box; the options error, with its retry, under it.
-        if let error = status.optionsError { OptionsErrorView(error: error) }
+        if let error = status.shownError { OptionsErrorView(error: error) }
       }
     }
-    // Outside the opener, so the sheet's rows take neither its press tracking nor its disabled state.
-    .choiceSheet(
-      isPresented: $sheetOpen, full: select.sheetBody?.size == .full, onDismiss: { focused = true },
-      content: {
-        SelectSheet(select: select) { value in
-          sheetOpen = false
-          send(value)
-        }
-      }
-    )
     .postsAnnouncement(status.announcement)
     .onHover { hovered = $0 }
     .onReceive(focus.moves) { menu.focusMoved(to: $0, from: select.key.value) }
@@ -59,43 +46,32 @@ struct SelectView: View {
     .takesFocusRequests(select.key.value, focus: focus, focused: $focused)
   }
 
-  /// What opens the options: the box as a menu, or as a button that opens the sheet (ADR 0062, D11).
-  @ViewBuilder
+  /// What opens the options: the box as a menu.
   private func opener(_ drawn: ResolvedSelect, _ status: ChoiceStatus) -> some View {
-    if drawn.presentation == .sheet {
-      Button {
+    Menu {
+      Picker(selection: selection) {
+        ForEach(drawn.options, id: \.value) { option in
+          // A menu row disabled while busy takes no focus away (the menu holds it); `send` refuses the pick too.
+          Text(option.label.words).tag(Optional(option.value))
+            .disabled(!option.enabled || drawn.busy)
+        }
+      } label: {
+        Text(drawn.accessibleName)
+      }
+      .labelsHidden()
+      .onAppear {
+        menu.appeared()
         focus.moved(to: select.key.value)
-        sheetOpen = true
-        inputs.send(.pickerOpen(select.key))
-      } label: {
-        box(drawn, status)
       }
-    } else {
-      Menu {
-        Picker(selection: selection) {
-          ForEach(drawn.options, id: \.value) { option in
-            // A menu row disabled while busy takes no focus away (the menu holds it); `send` refuses the pick too.
-            Text(option.label.words).tag(Optional(option.value))
-              .disabled(!option.enabled || drawn.busy)
-          }
-        } label: {
-          Text(drawn.accessibleName)
-        }
-        .labelsHidden()
-        .onAppear {
-          menu.appeared()
-          focus.moved(to: select.key.value)
-        }
-      } label: {
-        box(drawn, status)
-      }
-      .menuStyle(.button)
+    } label: {
+      box(drawn, status)
     }
+    .menuStyle(.button)
   }
 
   /// The field box: the choice, else the notice when the options have nothing to offer, else the placeholder.
   private func box(_ drawn: ResolvedSelect, _ status: ChoiceStatus) -> some View {
-    ChoiceFieldBox(
+    ClosedFieldBox(
       shown: drawn.display ?? status.notice ?? drawn.placeholder, expandIcon: drawn.expandIcon,
       box: drawn.control, indicator: drawn.indicator, spans: placement.spans(drawn))
   }

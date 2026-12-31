@@ -96,27 +96,6 @@ struct PressTrackingStyle: ButtonStyle {
   }
 }
 
-/// An option as one button, drawn in its own style for its pressed, hovered and focused states.
-struct StyledOptionButton<Label: View>: View {
-  let option: ResolvedOption
-  let action: () -> Void
-  @ViewBuilder let label: (ResolvedOption) -> Label
-  @State private var pressed = false
-  @State private var hovered = false
-  @FocusState private var focused: Bool
-
-  var body: some View {
-    Button(action: action) {
-      label(
-        option.styled(
-          for: activeInteractions(pressed: pressed, hovered: hovered, focused: focused)))
-    }
-    .buttonStyle(PressTrackingStyle(pressed: $pressed))
-    .focused($focused)
-    .onHover { hovered = $0 }
-  }
-}
-
 extension View {
   /// The VoiceOver name and hint of an input's control.
   func inputAccessibility(_ input: ResolvedInput) -> some View {

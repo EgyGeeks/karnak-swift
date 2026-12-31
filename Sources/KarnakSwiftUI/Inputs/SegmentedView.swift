@@ -9,7 +9,8 @@ import SwiftUI
 /// styles, read by VoiceOver as buttons in one container, the selected one as selected. Picking an enabled segment
 /// sends its value and takes focus from the other inputs; a disabled option, a read-only control, or the segment
 /// already selected sends nothing, and the control shows the engine's selection again. While its options reload they
-/// are drawn dimmed and a pick sends nothing; its notice or options error shows under them (``ChoiceStatus``).
+/// are drawn dimmed and a pick sends nothing. With nothing to offer the track holds the notice, whatever the options
+/// look like; the options error shows under it (``ChoiceStatus``). All of it is one container, named by the input.
 struct SegmentedView: View {
   let control: ResolvedSegmented
   let placement: ChildPlacement
@@ -21,17 +22,22 @@ struct SegmentedView: View {
     InputFrame(input: control, placement: placement, label: control.label, support: control.error) {
       VStack(alignment: .leading, spacing: 0) {
         Group {
-          if control.options.contains(where: { $0.icon != nil }) {
+          if let notice = status.notice {
+            noticeTrack(notice)
+          } else if control.options.contains(where: { $0.icon != nil }) {
             track
           } else {
-            picker.inputAccessibility(control)
+            picker
           }
         }
         .disabled(!control.enabled)
         .busyOptions(status.busy)
         .frame(maxWidth: placement.spans(control) ? .infinity : nil)
-        ChoiceStatusView(status: status)
+        .saysUnseen(status.unseenError)
+        if let error = status.shownError { OptionsErrorView(error: error) }
       }
+      .accessibilityElement(children: .contain)
+      .inputAccessibility(control)
     }
     .postsAnnouncement(status.announcement)
   }
@@ -46,6 +52,15 @@ struct SegmentedView: View {
     .labelsHidden()
   }
 
+  /// The track with the words in the place of its segments: the system's control without a segment is an empty strip.
+  /// The box contains the words, else VoiceOver's frame of them grows to the box.
+  private func noticeTrack(_ notice: InputText) -> some View {
+    ChoiceNoticeView(notice: notice)
+      .frame(maxWidth: placement.spans(control) ? .infinity : nil, alignment: .leading)
+      .partBox(control.control)
+      .accessibilityElement(children: .contain)
+  }
+
   private var track: some View {
     HStack(spacing: 0) {
       ForEach(control.options, id: \.value) { option in
@@ -53,8 +68,6 @@ struct SegmentedView: View {
       }
     }
     .partBox(control.control)
-    .accessibilityElement(children: .contain)
-    .inputAccessibility(control)
   }
 
   /// The engine's selection, read on every draw; a pick goes to the engine, which answers with the next tree.

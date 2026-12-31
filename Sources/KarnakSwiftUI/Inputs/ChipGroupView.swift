@@ -6,9 +6,10 @@ import SwiftUI
 /// line that scrolls horizontally (VoiceOver and keyboard focus scroll it too), in one accessibility
 /// container named by the input. Each chip is a button around its label and is the option's touch target; VoiceOver
 /// reads the selected one as selected. Picking an enabled chip sends its value, and takes focus from the other inputs.
-/// Focus moving between chips sends nothing: the group reports focus entering and leaving it. In a `multiple` group (a set's or
-/// a form's) a chip toggles on its own and sends every value selected then, in the options' order. While its options
-/// reload they are drawn dimmed and a pick sends nothing; its notice or options error shows under them (``ChoiceStatus``).
+/// Focus moving between chips sends nothing: the group reports focus entering and leaving it. In a `multiple` group (a
+/// set's or a form's) a chip toggles on its own and sends every value selected then, in the options' order. While its
+/// options reload they are drawn dimmed and a pick sends nothing; its notice shows in their box and its options error
+/// under it (``ChoiceStatus``).
 struct ChipGroupView: View {
   let group: ResolvedChipGroup
   let placement: ChildPlacement
@@ -20,11 +21,8 @@ struct ChipGroupView: View {
     let drawn = restyled(group, for: focusedChip != nil ? [.focused] : [])
     let status = ChoiceStatus(drawn)
     InputFrame(input: drawn, placement: placement, label: drawn.label, support: drawn.error) {
-      VStack(alignment: .leading, spacing: 0) {
+      ChoiceBox(status: status, box: drawn.control) {
         chips(drawn)
-          .busyOptions(status.busy)
-          .partBox(drawn.control)
-        ChoiceStatusView(status: status)
       }
       .accessibilityElement(children: .contain)
       .inputAccessibility(drawn)
@@ -120,8 +118,9 @@ private struct ChipView: View {
 }
 
 /// Lays chips out one after another from the leading edge, starting a new line when the next does not fit, `spacing`
-/// apart along a line and between lines. SwiftUI mirrors a custom layout for a right-to-left environment.
-private struct ChipFlowLayout: Layout {
+/// apart along a line and between lines. SwiftUI mirrors a custom layout for a right-to-left environment. The width it
+/// reports is the very sum a line is broken by, so arranging again in that width breaks the lines alike.
+struct ChipFlowLayout: Layout {
   let spacing: CGFloat
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -150,15 +149,17 @@ private struct ChipFlowLayout: Layout {
     var widest: CGFloat = 0
     for subview in subviews {
       let size = subview.sizeThatFits(.unspecified)
-      if across > 0 && across + size.width > limit {
+      var end = across + size.width
+      if across > 0 && end > limit {
         across = 0
+        end = size.width
         down += lineHeight + spacing
         lineHeight = 0
       }
       frames.append(CGRect(origin: CGPoint(x: across, y: down), size: size))
-      across += size.width + spacing
+      across = end + spacing
       lineHeight = max(lineHeight, size.height)
-      widest = max(widest, across - spacing)
+      widest = max(widest, end)
     }
     return (CGSize(width: widest, height: down + lineHeight), frames)
   }

@@ -238,6 +238,11 @@ enum NodeRenderers {
       draw: { select, placement in
         AnyView(SelectView(select: select, placement: placement))
       })
+    table["picker_field"] = .of(
+      ResolvedPickerField.self, drawsOwnBox: true,
+      draw: { field, placement in
+        AnyView(PickerFieldView(field: field, placement: placement))
+      })
     table["range_slider"] = .of(
       ResolvedRangeSlider.self, drawsOwnBox: true,
       draw: { slider, placement in

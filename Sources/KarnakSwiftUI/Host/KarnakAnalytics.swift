@@ -102,24 +102,18 @@ extension KarnakClientConfig {
   fileprivate static func send(
     _ event: KarnakCore.KarnakDestinationEvent, to destination: any KarnakAnalyticsDestination
   ) -> String? {
+    // A vendor's bridge tells the kinds apart by type, where an `NSNumber` of 1 is also a `Bool`: so a `Double`.
+    let properties = [String: Any](kotlin: event.properties)
+      .mapValues { ($0 as? KotlinDouble)?.doubleValue ?? $0 }
     let plain = KarnakDestinationEvent(
-      destination: event.destination, name: event.name,
-      properties: event.properties.mapValues(swiftValue), canonical: event.canonical)
+      destination: event.destination, name: event.name, properties: properties,
+      canonical: event.canonical)
     do {
       try destination.send(plain)
       return nil
     } catch {
       // Only the type: the app's own message may hold a value.
       return "\(type(of: error))"
-    }
-  }
-
-  /// A Kotlin boolean or number as Swift's own `Bool` or `Double`, which vendors' JSON writes as `true` or a number.
-  private static func swiftValue(_ value: Any) -> Any {
-    switch value {
-    case let flag as KotlinBoolean: flag.boolValue
-    case let number as KotlinDouble: number.doubleValue
-    default: value
     }
   }
 }

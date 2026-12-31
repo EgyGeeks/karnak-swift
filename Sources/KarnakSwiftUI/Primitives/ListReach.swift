@@ -30,7 +30,7 @@ extension ListEntry {
     switch self {
     case .row(let node): NodeRenderers.holds(key, in: node)
     case .strip(let tabs): tabs.key.value == key
-    case .panel(let tabs, _):
+    case .panel(let tabs):
       tabs.panels.children.contains { NodeRenderers.holds(key, in: $0) }
     }
   }

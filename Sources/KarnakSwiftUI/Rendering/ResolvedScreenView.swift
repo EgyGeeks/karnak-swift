@@ -112,6 +112,10 @@ struct ResolvedScreenView: View {
         announcement: screen.announcement, instance: ObjectIdentifier(focus ?? ownFocus),
         alert: alert)
     )
+    .modifier(
+      FollowsSearchResults(
+        found: screen.searchResults, instance: ObjectIdentifier(focus ?? ownFocus))
+    )
     .modifier(FocusReach(focus: focus ?? ownFocus, reach: alert.reach))
     .background(alignment: .top) {
       if let steps, screen.steps != nil {

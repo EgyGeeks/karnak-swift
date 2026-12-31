@@ -67,8 +67,6 @@ protocol ScreenSession: AnyObject {
   func focusChange(_ key: NodeKey, _ focused: Bool)
   /// The keyboard's action key was pressed on the text field `key`.
   func imeAction(_ key: NodeKey)
-  /// The person opened the sheet of the select `key`; a source that waits for it is asked now.
-  func pickerOpen(_ key: NodeKey)
   /// Sets the hooks that answer the screen's host actions.
   func setHostActions(_ actions: HostActions)
   /// Calls `listener` with each of the instance's effects, on the main thread, until the
@@ -108,7 +106,6 @@ extension ScreenSession {
   func customValueChange(_ key: NodeKey, _ value: KarnakValue) {}
   func focusChange(_ key: NodeKey, _ focused: Bool) {}
   func imeAction(_ key: NodeKey) {}
-  func pickerOpen(_ key: NodeKey) {}
   func saveState() -> String? { nil }
   func restoreState(_ saved: String) {}
   func floatingDismissed(_ key: String, _ reason: FloatingDismissReason) {}
@@ -132,7 +129,6 @@ extension ScreenSession {
     case .customValue(let key, let value): customValueChange(key, value)
     case .focusChange(let key, let focused): focusChange(key, focused)
     case .imeAction(let key): imeAction(key)
-    case .pickerOpen(let key): pickerOpen(key)
     }
   }
 }
@@ -231,12 +227,13 @@ final class ControllerStack: StackSession {
   private nonisolated static func session(
     _ entry: StackEntry, makeSession: (ScreenController) -> any ScreenSession
   ) -> StackEntrySession {
+    let params = [String: Any](kotlin: entry.params)
     guard let route = entry.route else {
       return StackEntrySession(
-        id: entry.entryId, screen: makeSession(entry.screen), params: entry.params)
+        id: entry.entryId, screen: makeSession(entry.screen), params: params)
     }
     let target = KarnakRouteTarget(
-      id: route, params: entry.params,
+      id: route, params: params,
       handle: entry.handle.map(KarnakFlowHandle.init))
     return StackEntrySession(id: entry.entryId, route: target)
   }
@@ -331,10 +328,6 @@ final class ControllerSession: ScreenSession {
 
   func imeAction(_ key: NodeKey) {
     controller.imeAction(key: key)
-  }
-
-  func pickerOpen(_ key: NodeKey) {
-    controller.pickerOpen(key: key)
   }
 
   func observeEffects(_ listener: @escaping (EffectRequest) -> Void) -> () -> Void {

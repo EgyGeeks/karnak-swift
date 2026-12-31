@@ -61,7 +61,7 @@ package final class HostActionBridge {
     guard callbacks.onNavigate != nil else { return nil }
     return { @Sendable [weak self] route, params in
       nonisolated(unsafe) let params = params
-      Self.onMain { self?.navigate(route, params) }
+      Self.onMain { self?.navigate(route, [String: Any](kotlin: params)) }
     }
   }
 
@@ -87,14 +87,14 @@ package final class HostActionBridge {
       onNavigate: navigateHook, onOpenUrl: openUrlHook, onCustom: customHook,
       onTrack: { @Sendable [weak self] event, properties in
         nonisolated(unsafe) let properties = properties
-        Self.onMain { self?.callbacks.onTrack?(event, properties) }
+        Self.onMain { self?.callbacks.onTrack?(event, [String: Any](kotlin: properties)) }
       },
       onDismiss: { @Sendable [weak self] in
         Self.onMain { self?.callbacks.onDismiss?() }
       },
       onOpenScreen: { @Sendable [weak self] screenId, params in
         nonisolated(unsafe) let params = params
-        Self.onMain { self?.openScreen(screenId, params) }
+        Self.onMain { self?.openScreen(screenId, [String: Any](kotlin: params)) }
       })
   }
 
@@ -168,7 +168,7 @@ package final class HostActionBridge {
 
   private func custom(_ action: HostCustomAction) {
     if let hook = callbacks.onCustom {
-      hook(action.type, action.payload)
+      hook(action.type, [String: Any](kotlin: action.payload))
     } else {
       missing(action.type, hook: "onCustom")
     }

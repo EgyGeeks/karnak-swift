@@ -101,8 +101,8 @@ struct TextFieldView: View {
       .modifier(InputValueStyle(style: drawn.textStyle, multiline: drawn.maxLines > 1))
       .keyboardType(uiKeyboard(for: drawn.keyboard))
       .textContentType(drawn.autofill.flatMap(contentType(for:)))
-      .textInputAutocapitalization(drawn.keyboard == .text && !drawn.secure ? .sentences : .never)
-      .autocorrectionDisabled(drawn.secure || drawn.keyboard != .text)
+      .textInputAutocapitalization(isProse(drawn) ? .sentences : .never)
+      .autocorrectionDisabled(!isProse(drawn))
       .submitLabel(drawn.imeAction.map(submitKey(for:)) ?? .return)
       .onSubmit { submitted(drawn.imeAction) }
       .modifier(
@@ -114,6 +114,12 @@ struct TextFieldView: View {
       .disabled(!drawn.enabled)
       .accessibilityLabel(drawn.accessibleName)
       .accessibilityHint(hint)
+  }
+
+  /// Whether `drawn` takes sentences, which the keyboard capitalises and corrects. A query is none: its words are often
+  /// names.
+  private func isProse(_ drawn: ResolvedTextField) -> Bool {
+    drawn.keyboard == .text && !drawn.secure && drawn.imeAction != .search
   }
 
   @ViewBuilder

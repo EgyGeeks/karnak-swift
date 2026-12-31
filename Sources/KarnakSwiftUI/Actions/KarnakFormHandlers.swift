@@ -186,7 +186,8 @@ private func bridgeForm(
   { submission, done in
     let plain = KarnakFormSubmission(
       screenId: submission.screenId, formId: submission.formId, revision: submission.revision,
-      params: submission.params, values: submission.values,
+      params: [String: Any](kotlin: submission.params),
+      values: [String: Any](kotlin: submission.values),
       idempotencyKey: submission.idempotencyKey)
     nonisolated(unsafe) let done = done
     Task {

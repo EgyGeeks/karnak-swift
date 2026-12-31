@@ -11,9 +11,9 @@ protocol ScrollContext: AnyObject {
   /// The part of the window the screen shows, in window coordinates (the same ones the rows'
   /// frames are in).
   var visibleRect: CGRect { get }
-  /// Moves the content by `delta` points along the scroll axis, without animation, on the next
-  /// turn of the run loop.
-  func shift(by delta: CGFloat)
+  /// Moves the content along the scroll axis, without animation and never past its ends, on the next turn of the run
+  /// loop: by the points `distance` returns then, as SwiftUI may have moved the content itself by that time.
+  func shift(by distance: @escaping @MainActor () -> CGFloat)
   /// Scrolls back to the top of what this context stands in, at once, when that is scrolled past. A finger on the
   /// scroll view lets go of it.
   func moveToTop()
@@ -84,13 +84,18 @@ final class ScrollProbeView: UIView, ScrollContext {
     scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: top), animated: false)
   }
 
-  func shift(by delta: CGFloat) {
+  func shift(by distance: @escaping @MainActor () -> CGFloat) {
     // The move comes from a layout callback of SwiftUI: changing the offset in it changes
     // SwiftUI's own scroll state during a view update, so it waits for the next turn.
     DispatchQueue.main.async { [weak self] in
       guard let scroll = self?.scrollView else { return }
+      let delta = distance()
+      guard delta != 0 else { return }
+      let top = -scroll.adjustedContentInset.top
+      let end =
+        scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
       var offset = scroll.contentOffset
-      offset.y = max(offset.y + delta, -scroll.adjustedContentInset.top)
+      offset.y = max(min(offset.y + delta, end), top)
       scroll.setContentOffset(offset, animated: false)
     }
   }
