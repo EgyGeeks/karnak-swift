@@ -176,7 +176,8 @@ public final class KarnakSwiftClient: @unchecked Sendable {
   }
 
   /// Turns a branch preview on, changes it or, with an empty `key`, off. Open screens load again. With a key
-  /// nothing is cached and no events are sent. A store build should not carry a key.
+  /// no events are sent, and the branch is saved apart from what is live until the key changes. A store build
+  /// should not carry a key.
   public func setBranch(_ key: String, data: KarnakPreviewData = .dev) {
     client.setBranch(key: key, dataNamed: data.rawValue)
   }

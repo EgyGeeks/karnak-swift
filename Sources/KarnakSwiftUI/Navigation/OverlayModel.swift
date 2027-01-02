@@ -24,6 +24,10 @@ final class OverlayModel: ObservableObject, Identifiable {
   /// The background of a sheet (``OverlayRequest/surface``).
   let surface: Int32?
   @Published private(set) var entries: [OverlayEntry] = []
+  /// Whether the overlay is still opening. The second tap of a double tap on the button that opened a sheet lands
+  /// outside the sheet, so no touch closes it until then. It is a time from the start and not the end of the animation,
+  /// which can be off.
+  @Published private(set) var isOpening = true
   /// Called when the stack has no entry left: the overlay is over, however it ended.
   var onEnded: () -> Void = {}
 
@@ -34,6 +38,7 @@ final class OverlayModel: ObservableObject, Identifiable {
     return true
   }
 
+  private let openingTime: Duration
   private let staysOpen: Bool
   private let stack: any StackSession
   private let endedByRenderer: Bool
@@ -45,9 +50,12 @@ final class OverlayModel: ObservableObject, Identifiable {
   private var pushedAppearance: PushedAppearance?
   private var stopObserving: (() -> Void)?
 
+  /// - Parameter openingTime: How long the overlay counts as opening (``isOpening``).
   init(
-    _ request: OverlayRequest, makeModel: @escaping @MainActor (any ScreenSession) -> ScreenModel
+    _ request: OverlayRequest, openingTime: Duration = .milliseconds(500),
+    makeModel: @escaping @MainActor (any ScreenSession) -> ScreenModel
   ) {
+    self.openingTime = openingTime
     id = request.id
     presentation = request.presentation
     surface = request.surface
@@ -61,6 +69,10 @@ final class OverlayModel: ObservableObject, Identifiable {
   func start() {
     stopObserving = stack.observe { [weak self] sessions in
       self?.receive(sessions)
+    }
+    Task { [weak self, openingTime] in
+      try? await Task.sleep(for: openingTime)
+      self?.isOpening = false
     }
   }
 

@@ -79,7 +79,7 @@ struct ContainedStackView: View {
     } else {
       stack.presentationDetents([heights.detent(top: overlay.entries.last)])
         .presentationDragIndicator(overlay.isHeldOpen ? .hidden : .visible)
-        .interactiveDismissDisabled(overlay.isHeldOpen)
+        .interactiveDismissDisabled(overlay.isHeldOpen || overlay.isOpening)
     }
   }
 
